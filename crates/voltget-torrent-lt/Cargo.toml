@@ -1,0 +1,29 @@
+[package]
+name = "voltget-torrent-lt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "libtorrent for VoltGet's Torrent Multi-WAN: one session that spreads a torrent's peers over several adapters."
+
+# Without `native` this crate is empty apart from `available()`, so a default
+# build of the workspace needs no C++ toolchain and no libtorrent. With it,
+# `build.rs` compiles the shim against a libtorrent tree named by
+# VOLTGET_LIBTORRENT_ROOT (see docs/TORRENT-MULTIWAN.md).
+[features]
+native = ["dep:cc"]
+# Test builds only: hooks in the shim that hold it at a chosen moment
+# (VOLTGET_TEST_ADD_STALL_MS). Never in the app.
+test-hooks = []
+
+[build-dependencies]
+cc = { version = "1.4", optional = true }
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+anyhow = "1"
+bytes = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+voltget-torrent = { path = "../voltget-torrent", features = ["test-support"] }

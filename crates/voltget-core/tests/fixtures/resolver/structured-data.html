@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Resolver corpus. Class: structured data. The page declares its file only
+     in application/ld+json (schema.org DataDownload contentUrl, relative);
+     the visible button is rendered by a script. A plain script reading finds
+     no absolute link. Expected: landing_page, high. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>report-2026.zip</title>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "DataDownload",
+ "name": "report-2026.zip", "encodingFormat": "application/zip",
+ "contentUrl": "/media/Ab12cd34/report-2026.zip",
+ "thumbnailUrl": "/thumbs/Ab12cd34.png"}
+</script>
+<script src="/static/app.js"></script>
+</head>
+<body>
+<div id="app" data-file="Ab12cd34"></div>
+<a href="/help">Help</a>
+</body>
+</html>

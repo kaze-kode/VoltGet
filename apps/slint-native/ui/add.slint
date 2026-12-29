@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Add Download (windows/AddWindow.tsx, Smart Quick Add GUI-018): the URL,
+// what the probe found in one line, details on request, and Cancel /
+// Download Later / Download Now. The accessible names are the benchmark
+// harness's: an Edit named "URL" and a Button named "Download Now".
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, Select, HRow, VCol, Txt, Checkbox } from "widgets.slint";
+
+export component Disclosure inherits Rectangle {
+    in property <string> text;
+    in property <bool> open;
+    callback toggled();
+    // .disclosure: 2 px above and below its line
+    height: Theme.fs * Theme.lh + 4px;
+    width: row.preferred-width;
+    // a <button aria-expanded>: UI Automation sees an expand/collapse button (no Invoke), reached by Tab
+    accessible-role: button;
+    accessible-label: text;
+    accessible-expandable: true;
+    accessible-expanded: open;
+    accessible-action-default => { root.toggled(); }
+    // ExpandCollapse's Expand (Slint 1.18 passes no Collapse request on)
+    accessible-action-expand => { if (!root.open) { root.toggled(); } }
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.toggled(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea { clicked => { root.toggled(); } }
+    row := HRow {
+        spacing: 4px;
+        // .flip-rtl on the closed chevron: chevron-left (Lucide; scaleX(-1) of chevron-right)
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: open ? @image-url("icons/chevron-down.svg") : I18n.rtl ? @image-url("icons/chevron-left.svg") : @image-url("icons/chevron-right.svg"); size: 16px; tint: ta.has-hover ? Theme.text : Theme.text-2; } }
+        // its words are the button's name, not a text of their own: a plain Text, so `none` drops it from the
+        // accessibility tree at compile time (on a Txt, a component, it would only blank its role at run time)
+        Text { layout-order: I18n.rtl ? -2000 : 0; accessible-role: none; text: root.text; vertical-alignment: center; horizontal-alignment: I18n.align-start; color: ta.has-hover ? Theme.text : Theme.text-2; }
+    }
+    // :focus-visible: 2 px --focus inside its box (a click does not focus it, as a pointer does not show the ring)
+    if fs.has-focus: Rectangle { border-width: 2px; border-color: Theme.focus; }
+}
+
+// The shell's tool window: own title bar, body, button bar (.tool, .tool-buttons).
+export component ToolFrame inherits Rectangle {
+    in property <string> title;
+    in property <bool> maximizable: false;
+    in property <bool> is-max;
+    in property <bool> inactive;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    background: Theme.surface;
+    VerticalLayout {
+        TitleBar {
+            title: root.title;
+            maximizable: root.maximizable;
+            maximized: root.is-max;
+            inactive: root.inactive;
+            max-hot: root.max-hot;
+            max-down: root.max-down;
+            fill: Theme.bg;
+            minimize => { root.minimize(); }
+            toggle-maximize => { root.toggle-maximize(); }
+            close => { root.close-request(); }
+        }
+        @children
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}
+
+export component ButtonBar inherits Rectangle {
+    background: Theme.panel;
+    Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HorizontalLayout {
+        padding-left: Theme.page-pad;
+        padding-right: Theme.page-pad;
+        // .tool-buttons: 10 px padding under its 1 px top border
+        padding-top: 11px;
+        padding-bottom: 10px;
+        spacing: Theme.s2;
+        @children
+    }
+}
+
+export component AddWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.add"));
+    icon: @image-url("icon-64.png");
+    // windows.rs page_spec: Add is 544 logical px inside (a screenshot's 560 holds the invisible resize frame)
+    width: 544px;
+    height: want-h;
+    background: Theme.surface;
+    no-frame: true;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> is-max;
+    in property <bool> inactive;
+    in-out property <string> url;
+    in property <int> probe-state;      // 0 nothing, 1 probing, 2 found, 3 failed
+    in property <string> found-name;
+    in property <string> found-size;
+    in property <string> probe-text;
+    in property <string> notice;        // a one-line notice (magnet, many links, web page)
+    in property <bool> notice-magnet;   // it is about a magnet link (its icon)
+    in property <bool> notice-error;    // a refusal: the message in the user's language, the Core's words under it
+    in property <string> notice-detail;
+    in property <bool> can-add;
+    in property <bool> busy;
+    in-out property <bool> details;
+    in-out property <string> save-as;
+    in property <string> save-as-placeholder;
+    in-out property <string> save-to;
+    in property <string> save-to-placeholder;
+    in property <string> will-save;       // "Will be saved as" (muted)
+    in property <string> will-save-path;  // the name after it (--text, 600, left to right)
+    // N2: the SHA-256 the finished file is checked against, and what is wrong with what was typed
+    in-out property <string> checksum;
+    in property <string> checksum-error;
+    callback checksum-edited();
+    in property <[string]> categories;
+    in-out property <int> category;
+    in property <[string]> queues;
+    in-out property <int> queue;
+    in property <string> fact-name;
+    in property <string> fact-size;
+    in property <string> fact-host;
+    in property <string> fact-type;
+    in property <string> fact-type-sub;  // " · type/subtype", muted
+    in property <string> fact-resume;
+    // windows.rs: the compact form's 198 px under the 34 px title bar is a floor; the details grow it
+    out property <length> want-h: max(232px, lay.preferred-height);
+
+    callback minimize();
+    callback close-request();
+    callback url-edited(string);
+    callback add(bool);
+    callback browse();
+    callback details-toggled();
+    callback options-changed();
+    // the notice's button: Add Torrent for a magnet link, empty for none
+    in property <string> notice-action;
+    callback notice-act();
+    // quick download (GUI-019, AddWindow.tsx label.check-row): "Always download from {site}
+    // without asking" and its help; empty for none (only for a link the browser sent, add.rs `trust_offer`)
+    in property <string> trust-text;
+    in property <string> trust-help;
+    in-out property <bool> trust;
+    // RC2 issue 12: the download running while this window is open.
+    in property <int> pre-state;      // 0 none, 1 downloading, 2 all in, 3 stopped
+    in property <string> pre-text;    // what is in, of what, at what speed
+    in property <string> pre-note;    // what it costs, and what deletes it
+    in property <float> pre-fraction; // 0..1, or -1 when the size is not known
+    in property <string> confirm-text; // "Delete the 45 MB already downloaded?" while Cancel asks
+    callback pre-off();
+    public function focus-url() { urlf.focus-input(); urlf.select-all(); }
+
+    forward-focus: urlf;
+
+    // round 98 (A5): Escape is Cancel, as in every other window
+    wfs := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        lay := VerticalLayout {
+            TitleBar {
+                title: root.title;
+                maximizable: false;
+                inactive: root.inactive;
+                fill: Theme.bg;
+                minimize => { root.minimize(); }
+                close => { root.close-request(); }
+            }
+            // .tool-body: 14 px around, 12 px between its blocks (a flex column)
+            VCol {
+                pad-start: Theme.page-pad;
+                pad-end: Theme.page-pad;
+                padding-top: Theme.page-pad;
+                padding-bottom: Theme.page-pad;
+                spacing: Theme.s3;
+                // .field: its label's line, 6 px, the 28 px input
+                VerticalLayout {
+                    spacing: 6px;
+                    Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.url"); color: Theme.text-2; vertical-alignment: center; }
+                    urlf := Field {
+                        h: Theme.control-h;
+                        text <=> root.url;
+                        label: I18n.t("add.url");
+                        placeholder: "https://";
+                        ltr: true;
+                        edited(t) => { root.url-edited(t); }
+                        accepted => { if (root.can-add && !root.busy) { root.add(true); } }
+                    }
+                }
+                // .probe (12 px text, at least 22 px): .add-summary, one 16.8 px line at its top - what the probe found,
+                // its height kept from the first frame; with the details open the facts take its place
+                // round 98 (A6): a failed check says so with the details open too, in the facts' place; (A10) on as
+                // many lines as its sentence needs (cut at one line, "You can still download this URL" was lost)
+                if !root.details || root.probe-state == 3: VerticalLayout {
+                    min-height: 22px;
+                    alignment: start;
+                    HRow {
+                        min-height: Theme.fs-sm * Theme.lh;
+                        spacing: root.probe-state == 2 ? 0 : 4px;
+                        if probe-state == 2: Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.found-name; font-size: Theme.fs-sm; font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; }
+                        // the name (bdi), " · ", the size (dir=ltr): three runs, so the row's order holds in RTL
+                        if probe-state == 2: Txt { layout-order: I18n.rtl ? -2000 : 0; text: " · "; font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; }
+                        if probe-state == 2: Txt { layout-order: I18n.rtl ? -2500 : 0; text: root.found-size; font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; }
+                        if probe-state == 3: VerticalLayout { layout-order: I18n.rtl ? -3000 : 0; alignment: center; Icon { source: @image-url("icons/alert-triangle.svg"); size: 16px; tint: Theme.warn; } }
+                        if probe-state == 3: Txt { layout-order: I18n.rtl ? -4000 : 0; text: I18n.t("add.probeFailed"); font-size: Theme.fs-sm; color: Theme.warn; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                        if probe-state == 1: VerticalLayout { layout-order: I18n.rtl ? -5000 : 0; alignment: center; Icon { source: @image-url("icons/loader-2.svg"); size: 16px; tint: Theme.text-2; } }
+                        if probe-state == 1: Txt { layout-order: I18n.rtl ? -6000 : 0; text: I18n.t("add.probing"); font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; }
+                        if probe-state != 3: Rectangle { layout-order: I18n.rtl ? -7000 : 0; horizontal-stretch: 1; }
+                    }
+                }
+                // .probe-facts: a grid (the terms as wide as the widest, 12 px, the values), 3 px between rows,
+                // 8 × 12 px inside its 1 px border; 12 px text
+                if root.details && root.probe-state != 3: Rectangle {
+                    height: facts.preferred-height;
+                    border-radius: Theme.r1;
+                    background: Theme.input;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    facts := GridLayout {
+                        padding-top: Theme.s2 + 1px;
+                        padding-bottom: Theme.s2 + 1px;
+                        padding-left: Theme.s3 + 1px;
+                        padding-right: Theme.s3 + 1px;
+                        spacing-horizontal: Theme.s3;
+                        spacing-vertical: 3px;
+                        // dt | dd, the terms at the start (the right under dir=rtl); the size and the host are dir=ltr
+                        Txt { row: 0; col: I18n.rtl ? 1 : 0; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: I18n.t("add.fileName"); color: Theme.text-2; }
+                        Txt { row: 0; col: I18n.rtl ? 0 : 1; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-name; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+                        Txt { row: 1; col: I18n.rtl ? 1 : 0; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: I18n.t("add.size"); color: Theme.text-2; }
+                        Txt { row: 1; col: I18n.rtl ? 0 : 1; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-size; color: Theme.text; horizontal-alignment: left; overflow: elide; }
+                        Txt { row: 2; col: I18n.rtl ? 1 : 0; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: I18n.t("add.host"); color: Theme.text-2; }
+                        Txt { row: 2; col: I18n.rtl ? 0 : 1; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-host; color: Theme.text; overflow: elide; horizontal-alignment: left; }
+                        Txt { row: 3; col: I18n.rtl ? 1 : 0; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: I18n.t("add.type"); color: Theme.text-2; }
+                        // the category, then " · type/subtype" muted
+                        HRow {
+                            row: 3;
+                            col: I18n.rtl ? 0 : 1;
+                            height: Theme.fs-sm * Theme.lh;
+                            spacing: 0;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-type; color: Theme.text; }
+                            Txt { layout-order: I18n.rtl ? -2000 : 0; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-type-sub; color: Theme.text-2; overflow: elide; horizontal-stretch: 1; }
+                        }
+                        Txt { row: 4; col: I18n.rtl ? 1 : 0; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: I18n.t("add.resume"); color: Theme.text-2; }
+                        Txt { row: 4; col: I18n.rtl ? 0 : 1; height: Theme.fs-sm * Theme.lh; font-size: Theme.fs-sm; vertical-alignment: center; text: root.fact-resume; color: Theme.text; overflow: elide; }
+                    }
+                }
+                if root.notice != "": Rectangle {
+                    border-radius: Theme.r1;
+                    background: root.notice-error ? Theme.error.transparentize(0.86) : Theme.selected;
+                    HRow {
+                        padding: Theme.s2;
+                        pad-start: Theme.s3;
+                        spacing: Theme.s2;
+                        if root.notice-magnet: VerticalLayout { layout-order: I18n.rtl ? -500 : 0; alignment: center; Icon { source: @image-url("icons/magnet.svg"); size: 16px; tint: Theme.text; } }
+                        if root.notice-error: VerticalLayout { layout-order: I18n.rtl ? -600 : 0; alignment: center; Icon { source: @image-url("icons/alert-triangle.svg"); size: 16px; tint: Theme.error; } }
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Txt { text: root.notice; font-size: Theme.fs-sm; color: root.notice-error ? Theme.error : Theme.text; wrap: word-wrap; }
+                            // the Core's own sentence (English): never the message, kept as its detail
+                            if root.notice-detail != "": Text { text: root.notice-detail; font-size: Theme.fs-xs; color: Theme.text-2; wrap: word-wrap; horizontal-alignment: left; }
+                        }
+                        if root.notice-action != "": Btn { layout-order: I18n.rtl ? -2000 : 0; text: root.notice-action; small: true; clicked => { root.notice-act(); } }
+                    }
+                }
+                if root.trust-text != "": VerticalLayout {
+                    spacing: 2px;
+                    Checkbox { text: root.trust-text; checked <=> root.trust; }
+                    // <small>: under the label, beside the box's width (15 px and the 8 px gap)
+                    HRow {
+                        spacing: 0;
+                        Rectangle { layout-order: I18n.rtl ? -1000 : 0; width: 23px; }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.trust-help; font-size: Theme.fs-sm; color: Theme.text-2; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                }
+                Disclosure {
+                    cross-axis-self-alignment: I18n.rtl ? CrossAxisAlignment.end : CrossAxisAlignment.auto;
+                    text: root.details ? I18n.t("add.hideDetails") : I18n.t("add.showDetails");
+                    open: root.details;
+                    toggled => { root.details = !root.details; root.details-toggled(); }
+                }
+                // .add-details-body: a block, its fields one under the other with no gap between them
+                // round 98: 12 px between the fields, as between every other block (with none, each label sat on the
+                // box above it)
+                if root.details: VerticalLayout {
+                    spacing: Theme.s3;
+                    VerticalLayout {
+                        spacing: 6px;
+                        Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.saveAs"); color: Theme.text-2; vertical-alignment: center; }
+                        Field { h: Theme.control-h; text <=> root.save-as; placeholder: root.save-as-placeholder; label: I18n.t("add.saveAs"); edited => { root.options-changed(); } accepted => { if (root.can-add && !root.busy) { root.add(true); } } }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.saveTo"); color: Theme.text-2; vertical-alignment: center; }
+                        // .input-row: the field and Browse…, 8 px apart
+                        HRow {
+                            spacing: Theme.s2;
+                            Field { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; h: Theme.control-h; ltr: true; text <=> root.save-to; placeholder: root.save-to-placeholder; label: I18n.t("add.saveTo"); edited => { root.options-changed(); } accepted => { if (root.can-add && !root.busy) { root.add(true); } } }
+                            Btn { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 0; has-icon: true; icon: @image-url("icons/folder-open.svg"); icon-size: 16px; text: I18n.t("common.browse"); clicked => { root.browse(); } }
+                        }
+                        // p.resolved.small.muted: one 16.8 px line, under the folder box it speaks of
+                        if root.will-save != "": HRow {
+                            height: Theme.fs-sm * Theme.lh;
+                            spacing: 0;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.will-save + " "; font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; overflow: elide; }
+                            // .resolved .path: <bdi dir="ltr">, --text, 600
+                            Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.will-save-path; font-size: Theme.fs-sm; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; min-width: min(240px, self.preferred-width); }
+                            Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                        }
+                    }
+                    // RC2 issue 12: what downloaded ahead, truthfully, with how to stop it
+                    if root.pre-state != 0: VerticalLayout {
+                        spacing: 4px;
+                        HRow {
+                            spacing: Theme.s2;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; text: root.pre-text; font-size: Theme.fs-sm; font-weight: 600; color: root.pre-state == 3 ? Theme.warn : Theme.text; vertical-alignment: center; overflow: elide; }
+                            Btn { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 0; text: I18n.t("add.pre.off"); clicked => { root.pre-off(); } }
+                        }
+                        Rectangle {
+                            height: 4px;
+                            border-radius: 2px;
+                            background: Theme.border;
+                            Rectangle {
+                                x: I18n.rtl ? parent.width * (1 - max(0, root.pre-fraction)) : 0;
+                                width: parent.width * max(0, min(1, root.pre-fraction));
+                                border-radius: 2px;
+                                background: root.pre-state == 3 ? Theme.warn : Theme.accent;
+                            }
+                        }
+                        Txt { text: root.pre-note; font-size: Theme.fs-sm; color: Theme.text-2; wrap: word-wrap; }
+                    }
+                    // .field-pair: Category and Queue, one under the other 12 px apart, each its label (40 %, at the
+                    // row's top) beside its 28 px select
+                    VerticalLayout {
+                        spacing: Theme.s3;
+                        HRow {
+                            spacing: Theme.s3;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; width: (root.width - 2 * Theme.page-pad - Theme.s3) * 0.4; alignment: start; Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.category"); color: Theme.text-2; vertical-alignment: center; } }
+                            Select { layout-order: I18n.rtl ? -2000 : 0; options: root.categories; current <=> root.category; label: I18n.t("add.category"); chosen => { root.options-changed(); } }
+                        }
+                        HRow {
+                            spacing: Theme.s3;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; width: (root.width - 2 * Theme.page-pad - Theme.s3) * 0.4; alignment: start; Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.queue"); color: Theme.text-2; vertical-alignment: center; } }
+                            Select { layout-order: I18n.rtl ? -2000 : 0; options: root.queues; current <=> root.queue; label: I18n.t("add.queue"); chosen => { root.options-changed(); } }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Txt { height: Theme.fs * Theme.lh; text: I18n.t("add.sha256"); color: Theme.text-2; vertical-alignment: center; }
+                        Field { h: Theme.control-h; ltr: true; invalid: root.checksum-error != ""; text <=> root.checksum; placeholder: I18n.t("add.sha256Placeholder"); label: I18n.t("add.sha256"); edited => { root.checksum-edited(); } accepted => { if (root.can-add && !root.busy) { root.add(true); } } }
+                    }
+                }
+                // said with the details closed too: it is what holds the buttons back
+                if root.checksum-error != "": Txt { text: root.checksum-error; font-size: Theme.fs-sm; color: Theme.error; wrap: word-wrap; }
+            }
+            // round 98 (A9): Cancel's question on its own line (beside the buttons it had room for a few letters)
+            if root.confirm-text != "": HRow {
+                pad-start: Theme.page-pad;
+                pad-end: Theme.page-pad;
+                padding-bottom: Theme.s2;
+                Txt { text: root.confirm-text; font-size: Theme.fs-sm; color: Theme.warn; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            ButtonBar {
+                Btn { layout-order: I18n.rtl ? -1000 : 0; text: root.confirm-text != "" ? I18n.t("add.pre.deleteClose") : I18n.t("common.cancel"); kind: root.confirm-text != "" ? 3 : 0; enabled: !root.busy; clicked => { root.close-request(); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+                Btn { layout-order: I18n.rtl ? -3000 : 0; text: I18n.t("add.later"); enabled: root.can-add && !root.busy; clicked => { root.add(false); } }
+                Btn { layout-order: I18n.rtl ? -4000 : 0; text: I18n.t("add.now"); kind: 1; enabled: root.can-add && !root.busy; clicked => { root.add(true); } }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; }
+}

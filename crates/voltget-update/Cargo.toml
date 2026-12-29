@@ -1,0 +1,66 @@
+[package]
+name = "voltget-update"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet's application updater: release sources, the manifest, signature verification, staging and the update state machine."
+
+[dependencies]
+# No network stack of its own, like the debrid layer: the Core hands it a
+# transport, which is how the product's proxy and TLS reach update traffic
+# while downloads, debrid and torrents never touch it.
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "fs", "rt"] }
+semver = "1"
+url = "2"
+base64 = "0.22"
+sha2 = { workspace = true }
+# The verifier the official Tauri updater uses, so a package signed with
+# `tauri signer` (minisign, Ed25519 over a BLAKE2b-512 prehash) verifies here
+# exactly as it would there.
+minisign-verify = "0.2"
+# Signing, for the release tool, tests and the QA update server. The app
+# never signs.
+minisign = { version = "0.7", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[features]
+# A test signing key made at run time, a scripted transport, and manifest
+# builders. Never built into the app's release.
+test-support = ["sign"]
+# The release tool. Never built into the app.
+sign = ["dep:minisign"]
+# The program that installs a .deb update.
+installer = []
+
+# Installs a .deb update as root (Linux package only).
+[[bin]]
+name = "voltget-install-update"
+required-features = ["installer"]
+
+# Makes the owner's key and signs releases with it.
+[[example]]
+name = "release_sign"
+required-features = ["sign"]
+
+# A local update server for QA of the running app: signed, corrupt, badly
+# signed, slow, interrupted and malformed releases.
+[[example]]
+name = "qa_update_server"
+required-features = ["test-support"]
+
+# Stands in for the NSIS installer in QA: records how it was started.
+[[example]]
+name = "qa_fake_installer"
+
+[dev-dependencies]
+voltget-update = { path = ".", features = ["test-support"] }
+voltget-testserver = { path = "../voltget-testserver" }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net", "test-util"] }
+bytes = { workspace = true }

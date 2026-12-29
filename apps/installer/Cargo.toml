@@ -1,0 +1,23 @@
+# VoltGet Setup: its own cargo workspace and lockfile, like apps/desktop/src-tauri.
+#
+# Not a member of the root workspace: the installer has nothing to do with the
+# Core's graph, and keeping its lockfile apart keeps its dependency changes from
+# touching the app's or the Core's.
+[workspace]
+resolver = "2"
+members = ["engine", "setup", "uninstall"]
+
+[workspace.package]
+# The installer's own crates. The version the installer *installs* is the
+# payload's (the app's Cargo.toml, checked by the packer), not this one.
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "AGPL-3.0-only"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"

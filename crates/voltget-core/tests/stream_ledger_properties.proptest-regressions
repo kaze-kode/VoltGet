@@ -1,0 +1,15 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 597b50262322fded402b0f560d32640f4c051a746c7e09ba11a35bcdb793408c # shrinks to total = 379, ops = [Place(0, 1), Place(3, 1), Place(2, 64), Place(0, 1), Place(0, 1), Claim(2, 64), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Wait(1), Place(0, 1), Claim(3, 1), Wait(1), Commit(2), Place(2, 1)]
+cc 6a327b9a743d01eba2e9e8fcaab2714d536b4cfdab95a0a643e0e7086739b42e # shrinks to total = 166, ops = [Place(2, 1), Place(3, 80), Claim(3, 4), Place(0, 1), Place(1, 21), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Wait(2), Claim(1, 21), Place(0, 1), Place(0, 1), Commit(1), Place(1, 1), Place(0, 1)]
+cc 95b62d2dfbb76a318fade27a660033eb4dea0b3d7545b27b6aecbcfa6e52accd # shrinks to total = 134, ops = [Place(2, 1), Place(3, 10), Place(0, 1), Commit(0), Claim(0, 1), Wait(2), Commit(0), Place(0, 32), Claim(0, 32), Commit(0), Place(0, 1)]
+cc 5a36609d8ffa1e3592da410e45236090898cbd6d7080619ccab84d29e02f339c # shrinks to total = 411, ops = [Place(2, 58), Reclaim(1, 2), Claim(2, 29), Wait(1), Commit(2), Claim(1, 1), Wait(1), Place(2, 1)]
+cc 9d4f8197e98f166c49582f10c178a98dd36fa7743a7c30ce7555a0f6dc4b4ee4 # shrinks to total = 114, ops = [Place(0, 1), Place(0, 1), Claim(0, 1), Wait(2), Place(0, 1), Place(0, 1), Place(0, 1), Claim(0, 1), Commit(0), Place(2, 1), Claim(2, 1), Place(0, 1)]
+cc 373a462595558186919198f799f3b6c23841fe0f0e4d4e49726123616d976c8b # shrinks to total = 213, ops = [Place(0, 1), Claim(0, 1), Wait(2), Place(0, 1), Place(0, 1), Commit(0), Place(1, 1)]
+cc 8814535dd0b282f72af77824abddbdd52cadabd88049a2c2d6df8f8666604fe1 # shrinks to total = 371, ops = [Place(0, 1), Place(0, 1), Place(0, 1), Claim(0, 1), Commit(0), Claim(0, 1), Place(0, 129), Reclaim(1, 2), Claim(0, 64), Wait(2)]
+cc b4645379849618998148af034ecd87766c310792c1aee0c960b5b02d9592e3ea # shrinks to total = 286, ops = [Place(2, 133), Claim(2, 1), Place(0, 1), Commit(2), Observe, Claim(2, 1), Place(0, 1), Place(0, 1), Wait(1), Observe, Commit(2), Claim(2, 32), Wait(1), Observe, Straggle(1, 0)]
+cc a60d45dfaa39c0cf15faf07a66c582cf93f3be326085c0c9624f70854593cbc5 # shrinks to total = 846, ops = [Place(2, 135), Place(1, 65), Place(0, 1), Reclaim(0, 2), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Place(0, 1), Reclaim(0, 2), Commit(0), Place(0, 1), Claim(2, 1), Commit(2), Claim(1, 1), Commit(1), Observe, Wait(1), Claim(1, 1), Observe, Commit(1), Wait(1), Observe, Straggle(1, 0)]

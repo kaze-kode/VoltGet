@@ -1,0 +1,13 @@
+#EXTM3U
+# Corpus: a segment the server marks as missing (EXT-X-GAP).
+#EXT-X-VERSION:8
+#EXT-X-TARGETDURATION:4
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXTINF:4.0,
+g0.ts
+#EXT-X-GAP
+#EXTINF:4.0,
+g1.ts
+#EXTINF:4.0,
+g2.ts
+#EXT-X-ENDLIST

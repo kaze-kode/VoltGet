@@ -1,0 +1,36 @@
+[package]
+name = "voltget-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The Android app's door to the VoltGet Core: JSON calls in, JSON events out, over JNI."
+
+[lib]
+# The app loads `libvoltget.so`; the tests link the same code as a Rust library.
+name = "voltget"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Take updates from a test server with a test key (packaging/android/qa/self-update.sh). Never in a package for anyone.
+qa-updates = []
+
+[dependencies]
+voltget-core = { path = "../voltget-core" }
+voltget-app-api = { path = "../voltget-app-api" }
+voltget-scan = { path = "../voltget-scan" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+# Certificates are checked by Android itself as well as by webpki; the crate
+# needs the app's context once (docs/android/ARCHITECTURE.md).
+rustls-platform-verifier = "0.7"
+
+[dev-dependencies]
+voltget-testserver = { path = "../voltget-testserver" }
+voltget-app-api = { path = "../voltget-app-api", features = ["test-support"] }

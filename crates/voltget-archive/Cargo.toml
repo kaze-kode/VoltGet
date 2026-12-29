@@ -1,0 +1,30 @@
+[package]
+name = "voltget-archive"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Archive handling for VoltGet: detection, multi-volume grouping, safety limits, and the 7-Zip adapter."
+
+[dependencies]
+# The path rules every untrusted name goes through, and the free-space probe.
+voltget-core = { path = "../voltget-core" }
+# Confined process execution: no shell, a cleared environment, a job object
+# that ends the whole tree. The same one the media helpers use.
+voltget-helpers = { path = "../voltget-helpers" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+# Where 7-Zip's own installer records itself. Read-only, and never `PATH`.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Registry"] }
+
+[features]
+# Fixture archives and a stand-in engine, for tests. Never built into the app.
+test-support = []
+
+[dev-dependencies]
+voltget-archive = { path = ".", features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

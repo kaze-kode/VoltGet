@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">Torrent không dùng proxy này: chỉ proxy SOCKS5 mới truyền được torrent, nên lưu lượng torrent đi trực tiếp.</string>
+    <string name="proxy_torrents_through">Torrent cũng dùng proxy này: kết nối ngang hàng và tracker HTTP(S). DHT, khám phá cục bộ và tracker UDP bị tắt, và VoltGet không nhận kết nối đến từ các peer.</string>
+    <string name="error_network">Lỗi mạng đã làm gián đoạn lượt tải xuống.</string>
+    <string name="error_rejected">Máy chủ đã từ chối yêu cầu.</string>
+    <string name="error_auth_required">Máy chủ yêu cầu bạn đăng nhập, hoặc phiên đăng nhập đã hết hạn.</string>
+    <string name="error_resource_changed">Tệp trên máy chủ đã thay đổi trong khi tải xuống.</string>
+    <string name="error_storage">Không thể lưu tệp — hãy kiểm tra dung lượng trống và quyền truy cập thư mục.</string>
+    <string name="error_integrity">Tệp không vượt qua kiểm tra tính toàn vẹn.</string>
+    <string name="error_no_interface">Không có kết nối mạng khả dụng.</string>
+    <string name="error_invalid_request">Liên kết không hợp lệ.</string>
+    <string name="error_unsupported">Không hỗ trợ loại tải xuống này.</string>
+    <string name="error_internal">Đã xảy ra lỗi không mong muốn.</string>
+    <string name="media_live">Trực tiếp</string>
+    <string name="error_http_forbidden">Máy chủ từ chối quyền truy cập tệp này.</string>
+    <string name="error_http_not_found">Máy chủ không có tệp này. Liên kết có thể đã cũ.</string>
+    <string name="error_http_gone">Tệp đã bị xóa khỏi máy chủ.</string>
+    <string name="error_http_server_error">Máy chủ gặp sự cố. VoltGet sẽ thử lại.</string>
+    <string name="error_http_throttled">Máy chủ yêu cầu VoltGet chờ lâu hơn mức cho phép. Hãy thử lại sau.</string>
+    <string name="error_dns_failed">Không tìm thấy tên máy chủ. Hãy kiểm tra địa chỉ và kết nối.</string>
+    <string name="error_tls_failed">Không thể tạo kết nối an toàn tới máy chủ.</string>
+    <string name="error_proxy_auth_rejected">Proxy không chấp nhận tên người dùng hoặc mật khẩu.</string>
+    <string name="error_proxy_failed">Không thể kết nối tới proxy, hoặc proxy đã từ chối.</string>
+    <string name="error_insecure_redirect">Máy chủ cố chuyển lượt tải này từ HTTPS sang HTTP không mã hóa, nên VoltGet đã dừng lại.</string>
+    <string name="error_torrent_invalid">Liên kết magnet hoặc tệp torrent này không hợp lệ.</string>
+    <string name="error_torrent_unsafe_path">Torrent chỉ tới một tệp nằm ngoài thư mục của nó, nên VoltGet đã dừng lại.</string>
+    <string name="error_torrent_no_peers">Không peer nào gửi chi tiết của torrent này.</string>
+    <string name="error_torrent_engine_failed">Công cụ torrent không thể tiếp tục với torrent này.</string>
+    <string name="error_torrent_already_added">Torrent này đã có trong danh sách.</string>
+    <string name="error_media_drm_protected">Luồng này được bảo vệ (DRM), nên chỉ trình phát có giấy phép mới phát được. VoltGet không vượt qua lớp bảo vệ đó.</string>
+    <string name="error_media_manifest_invalid">Không thể dùng danh sách phát hoặc tệp kê khai của luồng.</string>
+    <string name="error_media_not_a_stream">Địa chỉ đó không phải danh sách phát HLS hay tệp kê khai DASH.</string>
+    <string name="error_media_choice_gone">Chất lượng bạn chọn không còn được cung cấp. Không có gì khác được tải thay thế. Hãy chọn lại.</string>
+    <string name="error_source_sign_in_required">Lượt tải này yêu cầu đăng nhập. Hãy đăng nhập vào trang web trong trình duyệt rồi bắt đầu tải xuống từ đó.</string>
+    <string name="error_source_needs_browser">Liên kết đã mở một trang mà chỉ trình duyệt mới vượt qua được: trang cần tập lệnh riêng, bước xác minh bạn là người, một biểu mẫu hoặc liên kết mới. Hãy bắt đầu tải xuống từ trang đó trong trình duyệt, VoltGet sẽ tiếp quản phần còn lại.</string>
+    <string name="wait_queue_full">Đang chờ chỗ trống trong hàng đợi</string>
+    <string name="wait_queue_stopped">Đang chờ hàng đợi bắt đầu</string>
+    <string name="wait_offline">Đang chờ kết nối mạng</string>
+    <string name="wait_global_limit">Đang chờ: VoltGet đã chạy số lượt tải đồng thời tối đa cho phép</string>
+    <string name="wait_quota">Một hạn mức dữ liệu đã hết</string>
+    <string name="wait_excluded_route">Đang chờ: hệ thống sẽ gửi torrent này qua bộ điều hợp mạng mà bạn đã loại trừ</string>
+    <string name="wait_user">Cần bạn quyết định</string>
+    <string name="wait_retrying">Đang chờ thử lại</string>
+    <string name="wait_credentials">Đang chờ đăng nhập</string>
+    <string name="wait_scheduled">Đang chờ</string>
+</resources>

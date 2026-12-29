@@ -1,0 +1,15 @@
+#EXTM3U
+# Corpus: one file addressed by byte ranges, implicit offsets after the first.
+#EXT-X-VERSION:4
+#EXT-X-TARGETDURATION:4
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXTINF:4.0,
+#EXT-X-BYTERANGE:75232@0
+main.ts
+#EXTINF:4.0,
+#EXT-X-BYTERANGE:82112
+main.ts
+#EXTINF:4.0,
+#EXT-X-BYTERANGE:69864
+main.ts
+#EXT-X-ENDLIST

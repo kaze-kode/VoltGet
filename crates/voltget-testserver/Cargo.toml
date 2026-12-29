@@ -1,0 +1,39 @@
+[package]
+name = "voltget-testserver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Controllable local HTTP origin used by VoltGet core tests (range support, misbehaviour injection)."
+
+[dependencies]
+tokio = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+bytes = { workspace = true }
+# A local HTTPS origin for proxy/TLS tests: a certificate generated per run and
+# trusted only by the test that asks for it.
+tokio-rustls = { workspace = true }
+rustls = { workspace = true }
+quinn = { workspace = true }
+h3 = { workspace = true }
+h3-quinn = { workspace = true }
+rcgen = "0.14"
+md-5 = "0.10"
+sha2 = { workspace = true }
+base64 = "0.22"
+hex = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+# The origin that demands Windows sign-in checks every token with Windows
+# itself (AcceptSecurityContext), as a Windows web server does.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security_Authentication_Identity",
+    "Win32_Security_Credentials",
+] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

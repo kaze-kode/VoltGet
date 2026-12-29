@@ -1,0 +1,6 @@
+#EXTM3U
+# Hostile: non-numeric and exponent durations.
+#EXT-X-TARGETDURATION:6
+#EXTINF:1e308,
+s0.ts
+#EXT-X-ENDLIST

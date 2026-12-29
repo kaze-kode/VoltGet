@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">Torrent tidak memakai proxy ini: hanya proxy SOCKS5 yang bisa membawanya, jadi lalu lintas torrent berjalan langsung.</string>
+    <string name="proxy_torrents_through">Torrent juga memakai proxy ini: koneksi peer dan tracker HTTP(S). DHT, penemuan lokal, dan tracker UDP dimatikan, dan VoltGet tidak menerima peer masuk.</string>
+    <string name="error_network">Kesalahan jaringan mengganggu unduhan.</string>
+    <string name="error_rejected">Server menolak permintaan.</string>
+    <string name="error_auth_required">Server mengharuskan Anda masuk, atau sesi masuk telah kedaluwarsa.</string>
+    <string name="error_resource_changed">File di server berubah selama pengunduhan.</string>
+    <string name="error_storage">File tidak dapat disimpan — periksa ruang kosong dan izin folder.</string>
+    <string name="error_integrity">File gagal dalam pemeriksaan integritas.</string>
+    <string name="error_no_interface">Tidak ada koneksi jaringan yang dapat digunakan.</string>
+    <string name="error_invalid_request">Tautan tidak valid.</string>
+    <string name="error_unsupported">Jenis unduhan ini tidak didukung.</string>
+    <string name="error_internal">Terjadi kesalahan yang tidak terduga.</string>
+    <string name="media_live">Langsung</string>
+    <string name="error_http_forbidden">Server menolak akses ke berkas ini.</string>
+    <string name="error_http_not_found">Server tidak memiliki berkas ini. Tautannya mungkin sudah usang.</string>
+    <string name="error_http_gone">Berkas telah dihapus dari server.</string>
+    <string name="error_http_server_error">Server mengalami masalah. VoltGet akan mencoba lagi.</string>
+    <string name="error_http_throttled">Server meminta VoltGet menunggu lebih lama dari batasnya. Coba lagi nanti.</string>
+    <string name="error_dns_failed">Nama server tidak ditemukan. Periksa alamat dan koneksi Anda.</string>
+    <string name="error_tls_failed">Koneksi aman ke server tidak dapat dibuat.</string>
+    <string name="error_proxy_auth_rejected">Proxy tidak menerima nama pengguna atau kata sandi.</string>
+    <string name="error_proxy_failed">Proxy tidak dapat dijangkau, atau menolak koneksi.</string>
+    <string name="error_insecure_redirect">Server mencoba mengalihkan unduhan ini dari HTTPS ke HTTP biasa, jadi VoltGet menghentikannya.</string>
+    <string name="error_torrent_invalid">Tautan magnet atau berkas torrent ini tidak valid.</string>
+    <string name="error_torrent_unsafe_path">Torrent menyebut berkas di luar foldernya sendiri, jadi VoltGet menghentikannya.</string>
+    <string name="error_torrent_no_peers">Tidak ada peer lain yang mengirim detail torrent ini.</string>
+    <string name="error_torrent_engine_failed">Mesin torrent tidak dapat melanjutkan torrent ini.</string>
+    <string name="error_torrent_already_added">Torrent ini sudah ada di daftar.</string>
+    <string name="error_media_drm_protected">Stream ini dilindungi (DRM), jadi hanya pemutar berlisensi yang bisa memutarnya. VoltGet tidak melewati perlindungan itu.</string>
+    <string name="error_media_manifest_invalid">Daftar putar atau manifes stream tidak dapat digunakan.</string>
+    <string name="error_media_not_a_stream">Alamat itu bukan daftar putar HLS atau manifes DASH.</string>
+    <string name="error_media_choice_gone">Kualitas yang Anda pilih tidak lagi tersedia. Tidak ada yang lain diunduh sebagai gantinya. Pilih lagi.</string>
+    <string name="error_source_sign_in_required">Unduhan ini mengharuskan Anda masuk. Masuk ke situs di browser Anda dan mulai unduhan dari sana.</string>
+    <string name="error_source_needs_browser">Tautan membuka halaman yang hanya bisa dilewati browser: halaman itu butuh skripnya sendiri, pemeriksaan bahwa Anda manusia, formulir, atau tautan baru. Mulai unduhan dari halaman itu di browser Anda, lalu VoltGet akan melanjutkannya.</string>
+    <string name="wait_queue_full">Menunggu slot kosong di antreannya</string>
+    <string name="wait_queue_stopped">Menunggu antreannya dimulai</string>
+    <string name="wait_offline">Menunggu koneksi jaringan</string>
+    <string name="wait_global_limit">Menunggu: VoltGet sudah menjalankan unduhan bersamaan sebanyak yang diizinkan</string>
+    <string name="wait_quota">Sebuah kuota data habis</string>
+    <string name="wait_excluded_route">Menunggu: sistem akan mengirim torrent ini melalui adaptor jaringan yang Anda kecualikan</string>
+    <string name="wait_user">Perlu keputusan Anda</string>
+    <string name="wait_retrying">Menunggu untuk mencoba lagi</string>
+    <string name="wait_credentials">Menunggu info masuk</string>
+    <string name="wait_scheduled">Menunggu</string>
+</resources>

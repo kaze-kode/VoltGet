@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. Only the app's own choices: the list of downloads names files that are on this device only,
+     and what it seals opens on this device only. -->
+<full-backup-content>
+    <include domain="sharedpref" path="app.xml" />
+</full-backup-content>

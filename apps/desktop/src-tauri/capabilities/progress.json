@@ -1,0 +1,33 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "window-chrome",
+  "description": "Every VoltGet window draws its own title bar (Owner Override 04: one chrome for the main window, its tool windows and the Progress windows), so each may do what a title bar does, to itself only: be dragged by it, minimize, and maximize or restore. Nothing else about windows is added; the notice card has no title bar and gets none of these.",
+  "windows": [
+    "main",
+    "add",
+    "add-*",
+    "batch",
+    "options",
+    "scheduler",
+    "queues",
+    "browser",
+    "network",
+    "watch",
+    "insights",
+    "help",
+    "torrent",
+    "rss",
+    "creator",
+    "cloud-explorer",
+    "about",
+    "props-*",
+    "progress-*"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized"
+  ]
+}

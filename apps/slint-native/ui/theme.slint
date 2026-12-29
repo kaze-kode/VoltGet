@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// VoltGet's design tokens: apps/desktop/src/renderer/src/styles/tokens.css,
+// value for value, Dark (Obsidian) and Light. Components use these only.
+// rgba() tokens are written as #RRGGBBAA with the same alpha (rounded to /255).
+
+// Inter Variable 4.001, the renderer's @fontsource-variable/inter 5.3.0 WOFF2
+// subsets converted unchanged (tools/woff2ttf); src/fonts.rs registers the
+// subsets as their scripts' fallbacks, as unicode-range does.
+import "fonts/Inter-Variable-latin.ttf";
+import "fonts/Inter-Variable-latin-ext.ttf";
+import "fonts/Inter-Variable-vietnamese.ttf";
+import "fonts/Inter-Variable-cyrillic.ttf";
+import "fonts/Inter-Variable-cyrillic-ext.ttf";
+import "fonts/Inter-Variable-greek.ttf";
+import "fonts/Inter-Variable-greek-ext.ttf";
+
+export global Theme {
+    // Set per window by the shell from the `theme` preference (or Windows').
+    in-out property <bool> dark: false;
+    in-out property <bool> compact: false;
+    // Complex scripts get a taller line and taller compact rows (tokens.css :lang()).
+    in-out property <bool> tall-script: false;
+    // tokens.css `--lh`: 1.4, 1.5 in Arabic and Farsi, 1.55 in Hindi and Thai; `--help-lh` (.opt-help) 1.42
+    out property <float> lh: !tall-script ? 1.4 : rtl ? 1.5 : 1.55;
+    out property <float> help-lh: 1.42;
+    // desktop.css :lang() lists that drop text-transform and letter-spacing:
+    // .nav-heading / .page-group-title (ar fa ja ko zh hi th), .pw-fig-text dt (ar fa ja ko zh)
+    in-out property <bool> caseless: false;
+    in-out property <bool> caseless-fig: false;
+    in-out property <bool> rtl: false;
+    // font-weight 500 on an Arabic or Farsi label: Segoe UI has no 500, and the
+    // WebView2 build's fallback (DirectWrite) draws those glyphs Semibold
+    out property <int> medium: rtl ? 600 : 500;
+
+    // ── surfaces ──
+    out property <color> bg: dark ? #070d10 : #f5f8fe;
+    out property <color> topbar: dark ? #070d10 : #f5f8fe;
+    out property <color> chrome: dark ? #0c1519 : #eef2f7;
+    out property <color> panel: dark ? #0a1216 : #ebf1f6;
+    out property <color> surface: dark ? #0b1418 : #f6f9fc;
+    out property <color> surface-table: dark ? #070d10 : #fafcfe;
+    out property <color> surface-head: dark ? #0e181d : #f0f4f8;
+    out property <color> surface-pane: dark ? #0c161a : #f2f5f9;
+    out property <color> surface-elevated: dark ? #121e23 : #ffffff;
+    out property <color> surface-selected: dark ? #16232a : #e8f0f7;
+    out property <color> raised: dark ? #121e23 : #ffffff;
+    out property <color> input: dark ? #050a0d : #ffffff;
+    out property <color> hover: dark ? #d6e8f50d : #1628400d;
+    out property <color> press: dark ? #d6e8f517 : #16284017;
+    out property <color> selected: dark ? #19272f : #dde7f1;
+    out property <color> selected-focus: dark ? #17252c : #e2ebf4;
+    out property <color> border: dark ? #bad6e817 : #1e34521f;
+    out property <color> border-subtle: dark ? #bad6e80f : #1e345214;
+    out property <color> border-strong: dark ? #bad6e829 : #1e345233;
+
+    // ── text ──
+    out property <color> text: dark ? #f2f5f7 : #121826;
+    out property <color> text-2: dark ? #a7b1b9 : #4b5566;
+    out property <color> text-3: dark ? #838e97 : #5d6878;
+    // Chromium's own ::placeholder colour, the same in either theme (only .search inputs set theirs)
+    out property <color> placeholder: #757575;
+    out property <color> text-disabled: dark ? #4f5a63 : #a9b1bc;
+
+    // ── accent ──
+    out property <color> accent: #ffdc0a;
+    out property <color> accent-hover: dark ? #ffe54d : #ffe53d;
+    out property <color> accent-press: dark ? #e8c600 : #f0cf00;
+    out property <color> on-accent: dark ? #0c1519 : #121826;
+    out property <color> accent-text: dark ? #ffdc0a : #856a00;
+    out property <color> rail: dark ? #fbe012 : #f5d713;
+    out property <color> focus: dark ? #ffdc0a : #947200;
+    // `.tb-add-main .tb-icon` and `.statusbar .sb-volt` in Light.
+    out property <color> add-icon: dark ? #ffdc0a : #d4b400;
+    out property <color> volt-icon: dark ? #ffdc0a : #f2cc00;
+    out property <color> insp-accent: dark ? #ffdc0a : #e0bf00;
+    // `.tb-add` border in Light: color-mix(accent 88%, #c9a800).
+    out property <color> add-border: dark ? #ffdc0a : #fbd709;
+    // `.tb-add` background in Dark: color-mix(accent 5%, transparent).
+    out property <color> add-bg: dark ? #ffdc0a0d : #ffffff;
+
+    // ── status ──
+    // Light: 4.5:1 or more as text on every surface, a selected row included (F20; tokens.css has 3.1:1)
+    out property <color> ok: dark ? #2fcf4f : #127538;
+    out property <color> warn: dark ? #e8c23a : #866100;
+    out property <color> error: dark ? #ec4d55 : #d42b24;
+    out property <color> info: dark ? #6aa8ff : #1f63c7;
+
+    // ── ranges ──
+    out property <color> range-committed: dark ? #f2d805 : #fde30f;
+    // F20: in Light the yellow is told from the track by hue alone (1.03 to 1.15:1); this line under it has 3:1
+    out property <color> range-edge: #947200;
+    out property <color> range-partial: dark ? #f2d8056b : #f0ce0073;
+    out property <color> range-active: dark ? #fff7a8 : #fff176;
+    out property <color> range-remaining: dark ? #29333f : #c9d5e1;
+    out property <color> range-remaining-strong: dark ? #313c49 : #bccad8;
+
+    // ── graphs ──
+    out property <color> graph-total: dark ? #ffdc0a : #f2cf00;
+    out property <color> graph-network: dark ? #c7d2dc : #3d4757;
+    out property <color> graph-network-2: dark ? #8995a1 : #8c97a6;
+    out property <color> graph-grid: dark ? #bad6e814 : #1e34521a;
+    out property <color> glow: dark ? #ffdc0a8c : #ffd60073;
+    out property <color> main-edge: dark ? #232d33 : #c3ced9;
+    out property <color> main-edge-glow: dark ? #ffe50080 : #e6c4008c;
+    out property <color> main-edge-glow-idle: dark ? #ffe5002e : #e6c40033;
+
+    out property <color> bar-track: dark ? #29333f : #c9d5e1;
+    out property <color> bar-active: dark ? #f2d805 : #f0cf00;
+    out property <color> bar-ok: dark ? #2fcf4f : #1ea35a;
+    out property <color> bar-warn: dark ? #b9a15a : #b7952c;
+    out property <color> bar-error: dark ? #ec4d55 : #d24545;
+    out property <color> bar-neutral: dark ? #7a8691 : #9aa3ae;
+    out property <color> backdrop: dark ? #00000080 : #16284047;
+    out property <color> shadow: dark ? #0000008c : #16284029;
+    out property <color> menu-ring: dark ? #bad6e814 : #1e34521a;
+
+
+    // ── the Progress / completion window (desktop.css --pw-*) ──
+    out property <color> pw-bg: dark ? #070d10 : #f3f6f9;
+    out property <color> pw-head: dark ? #0c151c : #e9eef3;
+    out property <color> pw-card: dark ? #080e12 : #fbfcfd;
+    out property <color> pw-line: dark ? #1a242a : #d5dee7;
+    out property <color> pw-edge: dark ? #2c343a : #c3ced9;
+    out property <color> pw-edge-glow: dark ? #ffe414d1 : #e0ba00bf;
+    out property <color> pw-yellow: dark ? #ffe30a : #f2cf00;
+    out property <color> pw-live: dark ? #d4f20a : #8fb800;
+    out property <color> pw-shield: dark ? #19e27a : #10a95c;
+    out property <color> pw-source: dark ? #7cc4ff : #1f7fd6;
+    out property <color> pw-text-2: dark ? #c5d0dd : #3e4a57;
+    out property <color> pw-text-3: dark ? #8693a6 : #616d7b;
+    out property <color> pw-mark-hi: dark ? #fff58a : #ffe95c;
+    out property <color> pw-mark: dark ? #ffe30a : #f5d000;
+    out property <color> pw-mark-lo: dark ? #e0b800 : #d7a900;
+    out property <color> pw-mark-edge: dark ? #fff9b8 : #b89000;
+    out property <color> pw-mark-empty: dark ? #ffe30a.mix(#0e171d, 0.12) : #f5d000.mix(#e3e9ef, 0.16);
+    out property <color> pw-stream-w: dark ? #dfe7ee : #6c7a89;
+    out property <color> pw-stream-idle: dark ? #56626e : #b3bfcb;
+    out property <color> pw-grid: dark ? #aabed224 : #1e345221;
+    out property <color> pw-grid-base: dark ? #aabed242 : #1e345247;
+    out property <color> pw-net-1: dark ? #e2e8ee : #3d4757;
+    out property <color> pw-net-2: dark ? #9aa8b6 : #7d8998;
+    out property <color> pw-axis: dark ? #9aa6b3 : #5d6978;
+    out property <color> pw-track: dark ? #050a10 : #e3e9ef;
+    out property <color> pw-track-edge: dark ? #45515e : #b5c1cd;
+    out property <color> pw-seg-rest: dark ? #25313f : #c7d2dd;
+    out property <color> pw-seg-done: dark ? #f0d700 : #f2cf00;
+    out property <color> pw-seg-live: dark ? #f1f5ff : #fff3a0;
+    out property <color> pw-btn: dark ? #0b1216 : #ffffff;
+    // the completion window's own (desktop.css --cw-*)
+    out property <color> cw-bg: dark ? #070d10 : #ffffff;
+    out property <color> cw-panel: dark ? #0c1519 : #f4f7fa;
+    out property <color> cw-field: dark ? #0a1216 : #ffffff;
+    out property <color> cw-quiet: dark ? #121e23 : #eef2f6;
+    out property <color> pw-btn-edge: dark ? #d6e2ee33 : #1e345238;
+    out property <color> pw-btn-hover: dark ? #131c22 : #eef2f6;
+    out property <color> pw-tile-bg: dark ? #0c1519 : #ffffff;
+    out property <color> pw-tile-edge: dark ? #d6e2ee29 : #1e34522e;
+    // The Progress/completion windows' own text and caption hover (desktop.css .pw).
+    out property <color> pw-text: dark ? #f5f7f9 : #121a22;
+    out property <color> caption-hover: dark ? #ffffff14 : #0000000f;
+
+    // ── type ──
+    in-out property <string> font: "Inter Variable";
+    out property <string> mono: "Cascadia Mono";
+    out property <length> fs: 13px;
+    out property <length> fs-sm: 12px;
+    out property <length> fs-xs: 11px;
+    out property <length> fs-lg: 15px;
+    out property <length> fs-menu: 13.5px;
+    out property <length> fs-nav: 13.5px;
+    out property <length> fs-title: 20px;
+
+    // ── spacing, radius ──
+    out property <length> s1: 4px;
+    out property <length> s2: 8px;
+    out property <length> s3: 12px;
+    out property <length> s4: 16px;
+    out property <length> s5: 24px;
+    out property <length> r1: 4px;
+    out property <length> r2: 6px;
+    out property <length> r3: 8px;
+
+    // ── density ──
+    out property <length> titlebar-h: 34px;
+    out property <length> menubar-h: 28px;
+    out property <length> toolbar-h: 52px;
+    out property <length> statusbar-h: 28px;
+    out property <length> filterbar-h: 40px;
+    out property <length> workhead-h: 38px;
+    out property <length> sidebar-w: 206px;
+    out property <length> sidebar-collapsed-w: 52px;
+    out property <length> row-h: compact ? (tall-script ? 32px : 28px) : 37px;
+    out property <length> thead-h: 30px;
+    out property <length> control-h: 28px;
+    out property <length> menu-item-h: 26px;
+    out property <length> details-h: compact ? 62px : 68px;
+    out property <length> rail-w: 3px;
+    out property <length> page-pad: 14px;
+    out property <length> page-gap: 12px;
+    out property <length> stack-gap: 6px;
+    out property <duration> dur: 120ms;
+}

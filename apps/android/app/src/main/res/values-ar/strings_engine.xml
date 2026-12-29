@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">لا تستخدم ملفات التورنت هذا الوكيل: وحده وكيل SOCKS5 يستطيع نقلها، لذا تمر حركة التورنت مباشرةً.</string>
+    <string name="proxy_torrents_through">تستخدم ملفات التورنت هذا الوكيل أيضًا: اتصالات النظراء ومتتبعات HTTP(S). شبكة DHT والاكتشاف المحلي ومتتبعات UDP متوقفة، ولا يقبل VoltGet النظراء الواردين.</string>
+    <string name="error_network">قطع خطأ في الشبكة التنزيل.</string>
+    <string name="error_rejected">رفض الخادم الطلب.</string>
+    <string name="error_auth_required">يتطلب الخادم تسجيل الدخول، أو انتهت صلاحية تسجيل الدخول.</string>
+    <string name="error_resource_changed">تغيّر الملف على الخادم أثناء التنزيل.</string>
+    <string name="error_storage">تعذّر حفظ الملف — تحقق من المساحة الفارغة وأذونات المجلد.</string>
+    <string name="error_integrity">فشل الملف في التحقق من سلامته.</string>
+    <string name="error_no_interface">لا يوجد اتصال شبكة صالح للاستخدام.</string>
+    <string name="error_invalid_request">الرابط غير صالح.</string>
+    <string name="error_unsupported">هذا النوع من التنزيلات غير مدعوم.</string>
+    <string name="error_internal">حدث خطأ غير متوقع.</string>
+    <string name="media_live">مباشر</string>
+    <string name="error_http_forbidden">رفض الخادم الوصول إلى هذا الملف.</string>
+    <string name="error_http_not_found">لا يحتوي الخادم على هذا الملف. ربما أصبح الرابط قديمًا.</string>
+    <string name="error_http_gone">أُزيل الملف من الخادم.</string>
+    <string name="error_http_server_error">واجه الخادم مشكلة. سيحاول VoltGet مرة أخرى.</string>
+    <string name="error_http_throttled">طلب الخادم من VoltGet الانتظار أطول مما يقبل. أعد المحاولة لاحقًا.</string>
+    <string name="error_dns_failed">تعذّر العثور على اسم الخادم. تحقق من العنوان ومن اتصالك.</string>
+    <string name="error_tls_failed">تعذّر إنشاء اتصال آمن بالخادم.</string>
+    <string name="error_proxy_auth_rejected">لم يقبل الوكيل اسم المستخدم أو كلمة المرور.</string>
+    <string name="error_proxy_failed">تعذّر الوصول إلى الوكيل، أو رفض الاتصال.</string>
+    <string name="error_insecure_redirect">حاول الخادم تحويل هذا التنزيل من HTTPS إلى HTTP غير المشفر، فأوقفه VoltGet.</string>
+    <string name="error_torrent_invalid">رابط المغناطيس أو ملف التورنت هذا غير صالح.</string>
+    <string name="error_torrent_unsafe_path">يذكر التورنت ملفًا خارج مجلده، فأوقفه VoltGet.</string>
+    <string name="error_torrent_no_peers">لم يردّ أي قرين بتفاصيل هذا التورنت.</string>
+    <string name="error_torrent_engine_failed">تعذّر على محرك التورنت متابعة هذا التورنت.</string>
+    <string name="error_torrent_already_added">هذا التورنت موجود بالفعل في القائمة.</string>
+    <string name="error_media_drm_protected">هذا البث محمي (DRM)، لذا لا يشغّله إلا مشغّل مرخّص. لا يتجاوز VoltGet هذه الحماية.</string>
+    <string name="error_media_manifest_invalid">لا يمكن استخدام قائمة تشغيل البث أو ملف البيان الخاص به.</string>
+    <string name="error_media_not_a_stream">هذا العنوان ليس قائمة تشغيل HLS أو ملف بيان DASH.</string>
+    <string name="error_media_choice_gone">الجودة التي اخترتها لم تعد متاحة، ولم يُنزَّل غيرها بدلًا منها. اختر مرة أخرى.</string>
+    <string name="error_source_sign_in_required">يتطلب هذا التنزيل تسجيل الدخول. سجّل الدخول إلى الموقع في المتصفح وابدأ التنزيل من هناك.</string>
+    <string name="error_source_needs_browser">فتح الرابط صفحةً لا يتجاوزها إلا المتصفح: تحتاج إلى البرنامج النصي الخاص بها، أو التحقق من أنك إنسان، أو نموذج، أو رابط جديد. ابدأ التنزيل من تلك الصفحة في متصفحك، وسيتولى VoltGet الباقي.</string>
+    <string name="wait_queue_full">في انتظار مكان شاغر في قائمة الانتظار</string>
+    <string name="wait_queue_stopped">في انتظار بدء قائمة الانتظار</string>
+    <string name="wait_offline">بانتظار اتصال بالشبكة</string>
+    <string name="wait_global_limit">في الانتظار: يشغّل VoltGet بالفعل أقصى عدد مسموح من التنزيلات في وقت واحد</string>
+    <string name="wait_quota">نفدت حصة بيانات</string>
+    <string name="wait_excluded_route">في الانتظار: سيرسل النظام هذا التورنت عبر محوّل شبكة استبعدته</string>
+    <string name="wait_user">في انتظار قرارك</string>
+    <string name="wait_retrying">بانتظار إعادة المحاولة</string>
+    <string name="wait_credentials">بانتظار تسجيل الدخول</string>
+    <string name="wait_scheduled">منتظر</string>
+</resources>

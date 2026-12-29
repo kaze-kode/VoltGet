@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: W3C Clear Key. Still per-sample encryption with licensed keys:
+     refused. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT4S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <ContentProtection schemeIdUri="urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e" value="ClearKey1.0"/>
+      <Representation id="v" bandwidth="1" width="640" height="360"><BaseURL>v.mp4</BaseURL></Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

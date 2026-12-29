@@ -1,0 +1,17 @@
+#EXTM3U
+# Corpus: live sliding window, reload 2 (slid by two; a clip starts).
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:102
+#EXT-X-DISCONTINUITY-SEQUENCE:7
+#EXTINF:4.0,
+live-102.ts
+#EXTINF:4.0,
+live-103.ts
+#EXTINF:4.0,
+live-104.ts
+#EXT-X-DISCONTINUITY
+#EXTINF:4.0,
+clip-105.ts
+#EXTINF:4.0,
+clip-106.ts

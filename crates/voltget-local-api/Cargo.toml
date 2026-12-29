@@ -1,0 +1,18 @@
+[package]
+name = "voltget-local-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet's local automation API: protocol, per-user pipe, token and client. The server is in voltget-app-api."
+
+# Deliberately small: the command-line client links this and not the Core.
+
+[dependencies]
+voltget-browser = { path = "../voltget-browser" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+rand = { workspace = true }
+hex = { workspace = true }

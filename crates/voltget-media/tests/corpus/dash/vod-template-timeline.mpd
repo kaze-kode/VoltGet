@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: static, SegmentTemplate $Time$ with a SegmentTimeline using
+     repeats and r=-1 up to the period end. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT20S">
+  <Period id="p0" duration="PT20S">
+    <AdaptationSet contentType="video" mimeType="video/mp4">
+      <SegmentTemplate timescale="90000" initialization="init-$RepresentationID$.mp4" media="$RepresentationID$-$Time$.m4s">
+        <SegmentTimeline>
+          <S t="0" d="360000" r="2"/>
+          <S d="180000" r="-1"/>
+        </SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="v" bandwidth="1500000" width="1280" height="720" codecs="avc1.4d401f"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

@@ -1,0 +1,15 @@
+#EXTM3U
+# Corpus: live sliding window, reload 3. The reload came late: 107 and 108
+# left the window unseen. The clip boundary slid out, so the discontinuity
+# sequence rose to 8, and the programme resumes after another boundary.
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:109
+#EXT-X-DISCONTINUITY-SEQUENCE:8
+#EXTINF:4.0,
+clip-109.ts
+#EXT-X-DISCONTINUITY
+#EXTINF:4.0,
+live-110.ts
+#EXTINF:4.0,
+live-111.ts

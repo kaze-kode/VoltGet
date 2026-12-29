@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Add Batch Download (windows/BatchWindow.tsx): links one per line, the
+// Core's preview of each line, folder, category, queue; Add Later / Download.
+
+import { Palette, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, Select, Checkbox, HRow, Txt, WebScrollBar } from "widgets.slint";
+import { ButtonBar } from "add.slint";
+
+export struct BatchLine { line: string, url: string, verdict: string, ok: bool }
+
+export component BatchWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.batch"));
+    icon: @image-url("icon-64.png");
+    // windows.rs spec: page_spec's 680 × 484 (at least 560 × 400) under the 34 px title bar
+    preferred-width: 680px;
+    preferred-height: 518px;
+    min-width: 560px;
+    min-height: 434px;
+    // the form's width: the window's less .tool-body's 14 px a side (the columns are shares of it); set when the
+    // width changes rather than bound to it, so the window's own size does not depend on its columns
+    property <length> form-w: 680px - 2 * Theme.page-pad;
+    changed width => { self.form-w = self.width - 2 * Theme.page-pad; }
+    // the std ScrollView (the links' preview) paints its bars in the std palette's scheme: the app's theme, not the system's
+    property <bool> dark-theme: Theme.dark;
+    changed dark-theme => { Palette.color-scheme = self.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = self.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+    // Frame.tsx: a new window's keyboard goes to its first field, the links box
+    public function focus-links() { ti.focus(); }
+    no-frame: true;
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in-out property <string> text;
+    in-out property <bool> patterns;
+    in property <[BatchLine]> lines;
+    in property <string> summary;
+    in property <int> count;
+    in property <bool> busy;
+    in property <bool> done;
+    in-out property <string> save-to;
+    in property <string> save-to-placeholder;
+    in property <[string]> categories;
+    in-out property <int> category;
+    in property <[string]> queues;
+    in-out property <int> queue;
+    in property <string> error;
+    in property <string> error-detail;   // the Core's own words for a refusal (English), under the message
+    // round 98 (A1), for the tests: what the body needs at least, what it has, where the buttons end
+    out property <length> body-need: body.min-height;
+    out property <length> body-room: bodybox.height;
+    out property <bool> body-scrolls: bodybox.scrolls;
+    out property <length> buttons-end: bar.y + bar.height;
+    // "From your browser: nothing is downloaded until…", for links the browser sent
+    in property <string> note;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback edited();
+    callback import();
+    callback browse();
+    callback submit(bool);
+    callback add-more();
+
+    // round 98 (A5): Escape is Cancel, as in every other window
+    wfs := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title;
+                fill: Theme.bg;
+                maximized: root.is-max;
+                inactive: root.inactive;
+                max-hot: root.max-hot;
+                max-down: root.max-down;
+                minimize => { root.minimize(); }
+                toggle-maximize => { root.toggle-maximize(); }
+                close => { root.close-request(); }
+            }
+            // round 98 (A1): the body takes what the title bar and the buttons leave and is cut there, so nothing in
+            // it can push Cancel / Add / Download out of the window (six pasted links did: 581 px in a 518 px window)
+            bodybox := Rectangle {
+                vertical-stretch: 1;
+                min-height: 0;
+                clip: true;
+                // round 98 (A1): too short for all of it (the least window with a refusal showing), the body scrolls
+                // instead of being cut. Whether it does is kept, not bound: its height depends on its width.
+                property <length> range: max(0px, body.min-height - self.height);
+                property <length> scroll;
+                property <bool> scrolls;
+                changed range => {
+                    if (self.scroll > self.range) { self.scroll = self.range; }
+                    if (!self.scrolls && self.range > 0) { self.scrolls = true; }
+                    else if (self.scrolls && self.range <= 0) { self.scrolls = false; }
+                }
+                TouchArea {
+                    scroll-event(e) => {
+                        if (bodybox.range <= 0) { return reject; }
+                        bodybox.scroll = clamp(bodybox.scroll - e.delta-y * 100 / 60, 0, bodybox.range);
+                        return accept;
+                    }
+                }
+                body := VerticalLayout {
+                    x: I18n.rtl && bodybox.scrolls ? 12px : 0;
+                    y: -bodybox.scroll;
+                    width: parent.width - (bodybox.scrolls ? 12px : 0);
+                    height: max(parent.height, self.min-height);
+                    padding: Theme.page-pad;
+                    spacing: Theme.s3;
+                    HRow {
+                        spacing: Theme.s2;
+                        Txt { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("batch.urls"); color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; small: true; has-icon: true; icon: @image-url("icons/file-up.svg"); icon-size: 16px; text: I18n.t("batch.import"); enabled: !root.done && !root.busy; clicked => { root.import(); } }
+                    }
+                    // textarea.urls.input: a 1 px border (the 2 px --focus ring when focused), 8 px inside, var(--mono) at
+                    // --fs-sm, Chromium's #757575 placeholder, lines wrapped as a textarea's, a classic scrollbar once they
+                    // overflow; the cursor's line kept in view (the std TextEdit draws its own Fluent field and underline)
+                    box := Rectangle {
+                        // round 98 (A1): shorter once the preview list shares the room
+                        min-height: root.lines.length > 0 ? 72px : 120px;
+                        vertical-stretch: 1;
+                        border-radius: Theme.r2;
+                        border-width: 1px;
+                        border-color: ti.has-focus ? Theme.focus : Theme.border-strong;
+                        background: Theme.input;
+                        forward-focus: ti;
+                        // .input:focus: `box-shadow: 0 0 0 1px var(--focus)`, a pixel outside the box (which does not clip)
+                        if ti.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+                        accessible-role: text-input;
+                        accessible-label: I18n.t("batch.urls");
+                        accessible-value: root.text;
+                        accessible-placeholder-text: I18n.t("batch.placeholder");
+                        accessible-action-set-value(v) => { if (!root.done) { root.text = v; root.edited(); } }
+                        property <length> view-h: self.height - 2 * Theme.s2 - 2px;
+                        property <length> content-h: max(self.view-h, ti.preferred-height);
+                        // the scrollbar (and its 12 px) once the lines no longer fit, off once they fit again (set, not
+                        // bound: the lines' height depends on the width the bar leaves)
+                        property <bool> over;
+                        property <length> overflow: self.content-h - self.view-h;
+                        changed overflow => {
+                            if (!self.over && self.overflow > 0.5px) { self.over = true; }
+                            else if (self.over && self.overflow <= 0.5px) { self.over = false; }
+                            if (self.scroll > max(0, self.overflow)) { self.scroll = max(0, self.overflow); }
+                        }
+                        property <length> scroll;
+                        property <length> line-h: Theme.fs-sm * 1.4;
+                        // the lines clipped at the box's edge
+                        Rectangle {
+                            clip: true;
+                            TouchArea {
+                                scroll-event(e) => {
+                                    if (!box.over) { return reject; }
+                                    box.scroll = clamp(box.scroll - e.delta-y * 100 / 60, 0, box.content-h - box.view-h);
+                                    return accept;
+                                }
+                            }
+                            ti := TextInput {
+                                x: Theme.s2 + 1px;
+                                y: Theme.s2 + 1px - box.scroll;
+                                width: box.width - 2 * Theme.s2 - 2px - (box.over ? 12px : 0);
+                                height: box.content-h;
+                                text <=> root.text;
+                                single-line: false;
+                                // round 98 (A7): the results are of these lines; a new list starts with Add More
+                                read-only: root.done;
+                                wrap: word-wrap;
+                                font-family: Theme.mono;
+                                font-size: Theme.fs-sm;
+                                color: Theme.text;
+                                selection-background-color: Theme.accent.transparentize(0.55);
+                                selection-foreground-color: Theme.text;
+                                page-height: box.view-h;
+                                accessible-role: none;
+                                edited => { root.edited(); }
+                                cursor-position-changed(c) => {
+                                    if (c.y < box.scroll) { box.scroll = max(0, c.y); }
+                                    else if (c.y + box.line-h > box.scroll + box.view-h) { box.scroll = min(max(0, box.content-h - box.view-h), c.y + box.line-h - box.view-h); }
+                                }
+                            }
+                            Text {
+                                x: ti.x;
+                                y: Theme.s2 + 1px;
+                                width: ti.width;
+                                visible: root.text == "" && ti.preedit-text == "";
+                                text: I18n.t("batch.placeholder");
+                                font-family: Theme.mono;
+                                font-size: Theme.fs-sm;
+                                color: Theme.placeholder;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                        }
+                        if box.over: WebScrollBar {
+                            x: box.width - 1px - 12px;
+                            y: 1px;
+                            height: box.height - 2px;
+                            view-h: box.view-h;
+                            content-h: box.content-h;
+                            scroll <=> box.scroll;
+                        }
+                    }
+                    if root.note != "": Txt { text: root.note; font-size: Theme.fs-sm; color: Theme.text-2; wrap: word-wrap; }
+                    Checkbox { text: I18n.t("batch.patterns"); checked <=> root.patterns; enabled: !root.done && !root.busy; toggled => { root.edited(); } }
+                    if root.lines.length > 0: Rectangle {
+                        // round 98 (A1): as tall as its lines up to 160 px, less in a short window (it scrolls)
+                        min-height: min(28px, 26px * root.lines.length + 2px);
+                        preferred-height: min(160px, 26px * root.lines.length + 2px);
+                        max-height: min(160px, 26px * root.lines.length + 2px);
+                        border-radius: Theme.r1;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.surface-table;
+                        ScrollView {
+                            VerticalLayout {
+                                for l in root.lines: HRow {
+                                    height: 26px;
+                                    pad-start: 8px;
+                                    pad-end: 8px;
+                                    spacing: 10px;
+                                    Txt { layout-order: I18n.rtl ? -1000 : 0; text: l.line; width: 28px; color: Theme.text-2; vertical-alignment: center; horizontal-alignment: I18n.align-end; }
+                                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: l.url; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; color: Theme.text; }
+                                    Txt { layout-order: I18n.rtl ? -3000 : 0; text: l.verdict; vertical-alignment: center; color: l.ok ? Theme.text-2 : Theme.warn; }
+                                }
+                            }
+                        }
+                    }
+                    if root.summary != "": Txt { text: root.summary; color: Theme.text-2; font-size: Theme.fs-sm; }
+                    // .field: the label in its column (30 % of the line), 12 px, the control; .input-row: the folder and
+                    // Browse… (its icon, its own width), 8 px apart
+                    HRow {
+                        spacing: Theme.s3;
+                        Txt { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("add.saveTo"); color: Theme.text-2; width: root.form-w * 0.3; vertical-alignment: center; }
+                        HRow { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            spacing: Theme.s2;
+                            Field { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; ltr: true; text <=> root.save-to; placeholder: root.save-to-placeholder; label: I18n.t("add.saveTo"); }
+                            Btn { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 0; has-icon: true; icon: @image-url("icons/folder-open.svg"); icon-size: 16px; text: I18n.t("common.browse"); clicked => { root.browse(); } }
+                        }
+                    }
+                    // .field-pair: two halves 12 px apart, each its label (40 %, at least 80 px), 12 px, its select
+                    HRow {
+                        spacing: Theme.s3;
+                        HRow { layout-order: I18n.rtl ? -1000 : 0;
+                            // an equal half (1fr 1fr): no width of its own, so the window keeps its size
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            spacing: Theme.s3;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("add.category"); color: Theme.text-2; width: max(80px, (root.form-w - Theme.s3) / 2 * 0.4); vertical-alignment: center; }
+                            Select { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; options: root.categories; current <=> root.category; label: I18n.t("add.category"); }
+                        }
+                        HRow { layout-order: I18n.rtl ? -2000 : 0;
+                            // an equal half (1fr 1fr): no width of its own, so the window keeps its size
+                            horizontal-stretch: 1;
+                            preferred-width: 0px;
+                            spacing: Theme.s3;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("add.queue"); color: Theme.text-2; width: max(80px, (root.form-w - Theme.s3) / 2 * 0.4); vertical-alignment: center; }
+                            Select { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; options: root.queues; current <=> root.queue; label: I18n.t("add.queue"); }
+                        }
+                    }
+                    if root.error != "": Rectangle {
+                        border-radius: Theme.r1;
+                        background: Theme.error.transparentize(0.86);
+                        VerticalLayout { padding: Theme.s2; spacing: 2px; Txt { text: root.error; color: Theme.error; font-size: Theme.fs-sm; wrap: word-wrap; } if root.error-detail != "": Text { text: root.error-detail; font-size: Theme.fs-xs; color: Theme.text-2; wrap: word-wrap; horizontal-alignment: left; } }
+                    }
+                }
+                if bodybox.scrolls: WebScrollBar {
+                    x: I18n.rtl ? 0 : parent.width - 12px;
+                    height: parent.height;
+                    view-h: parent.height;
+                    content-h: body.min-height;
+                    scroll <=> bodybox.scroll;
+                }
+            }
+            bar := ButtonBar {
+                if !root.done: Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("common.cancel"); clicked => { root.close-request(); } }
+                if root.done: Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("batch.addMore"); clicked => { root.add-more(); } }
+                Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                if !root.done: Btn { layout-order: I18n.rtl ? -4000 : 0; text: I18n.tn("batch.addLater", "count", root.count); enabled: root.count > 0 && !root.busy; clicked => { root.submit(false); } }
+                if !root.done: Btn { layout-order: I18n.rtl ? -5000 : 0; text: I18n.tn("batch.addNow", "count", root.count); kind: 1; enabled: root.count > 0 && !root.busy; clicked => { root.submit(true); } }
+                if root.done: Btn { layout-order: I18n.rtl ? -6000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

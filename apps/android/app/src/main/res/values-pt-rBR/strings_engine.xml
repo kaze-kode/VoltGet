@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">Os torrents não usam este proxy: só um proxy SOCKS5 consegue transportá-los, então o tráfego de torrent vai direto.</string>
+    <string name="proxy_torrents_through">Os torrents também usam este proxy: conexões com pares e trackers HTTP(S). A DHT, a descoberta local e os trackers UDP ficam desativados, e o VoltGet não aceita pares de entrada.</string>
+    <string name="error_network">Um erro de rede interrompeu o download.</string>
+    <string name="error_rejected">O servidor recusou a solicitação.</string>
+    <string name="error_auth_required">O servidor exige que você entre, ou a sessão expirou.</string>
+    <string name="error_resource_changed">O arquivo foi alterado no servidor durante o download.</string>
+    <string name="error_storage">Não foi possível salvar o arquivo — verifique o espaço livre e as permissões da pasta.</string>
+    <string name="error_integrity">O arquivo falhou na verificação de integridade.</string>
+    <string name="error_no_interface">Nenhuma conexão de rede utilizável está disponível.</string>
+    <string name="error_invalid_request">O link não é válido.</string>
+    <string name="error_unsupported">Este tipo de download não é suportado.</string>
+    <string name="error_internal">Ocorreu um erro inesperado.</string>
+    <string name="media_live">Ao vivo</string>
+    <string name="error_http_forbidden">O servidor recusou o acesso a este arquivo.</string>
+    <string name="error_http_not_found">O servidor não tem este arquivo. O link pode estar desatualizado.</string>
+    <string name="error_http_gone">O arquivo foi removido do servidor.</string>
+    <string name="error_http_server_error">O servidor teve um problema. O VoltGet tentará de novo.</string>
+    <string name="error_http_throttled">O servidor pediu ao VoltGet que esperasse mais do que ele aceita. Tente mais tarde.</string>
+    <string name="error_dns_failed">O nome do servidor não foi encontrado. Verifique o endereço e sua conexão.</string>
+    <string name="error_tls_failed">Não foi possível estabelecer uma conexão segura com o servidor.</string>
+    <string name="error_proxy_auth_rejected">O proxy não aceitou o usuário ou a senha.</string>
+    <string name="error_proxy_failed">Não foi possível acessar o proxy, ou ele recusou a conexão.</string>
+    <string name="error_insecure_redirect">O servidor tentou mudar este download de HTTPS para HTTP sem criptografia, então o VoltGet o interrompeu.</string>
+    <string name="error_torrent_invalid">Este link magnet ou arquivo torrent não é válido.</string>
+    <string name="error_torrent_unsafe_path">O torrent indica um arquivo fora da própria pasta, então o VoltGet o interrompeu.</string>
+    <string name="error_torrent_no_peers">Nenhum outro par respondeu com os detalhes deste torrent.</string>
+    <string name="error_torrent_engine_failed">O mecanismo de torrent não conseguiu continuar este torrent.</string>
+    <string name="error_torrent_already_added">Este torrent já está na lista.</string>
+    <string name="error_media_drm_protected">Esta transmissão é protegida (DRM), então só um player licenciado consegue reproduzi-la. O VoltGet não contorna essa proteção.</string>
+    <string name="error_media_manifest_invalid">A playlist ou o manifesto da transmissão não pode ser usado.</string>
+    <string name="error_media_not_a_stream">Esse endereço não é uma playlist HLS nem um manifesto DASH.</string>
+    <string name="error_media_choice_gone">A qualidade escolhida não é mais oferecida. Nada foi baixado no lugar dela. Escolha novamente.</string>
+    <string name="error_source_sign_in_required">Este download exige login. Entre no site pelo navegador e inicie o download por lá.</string>
+    <string name="error_source_needs_browser">O link abriu uma página que só um navegador consegue passar: ela precisa do próprio script, de uma verificação de que você é humano, de um formulário ou de um link novo. Inicie o download nessa página no seu navegador, e o VoltGet assume a partir daí.</string>
+    <string name="wait_queue_full">Aguardando uma vaga livre na fila</string>
+    <string name="wait_queue_stopped">Aguardando o início da fila</string>
+    <string name="wait_offline">Aguardando uma conexão de rede</string>
+    <string name="wait_global_limit">Aguardando: o VoltGet já está executando o máximo de downloads simultâneos permitido</string>
+    <string name="wait_quota">Uma cota de dados se esgotou</string>
+    <string name="wait_excluded_route">Aguardando: o sistema enviaria este torrent por um adaptador de rede que você excluiu</string>
+    <string name="wait_user">Precisa da sua decisão</string>
+    <string name="wait_retrying">Aguardando nova tentativa</string>
+    <string name="wait_credentials">Aguardando login</string>
+    <string name="wait_scheduled">Aguardando</string>
+</resources>

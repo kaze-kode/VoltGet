@@ -1,0 +1,65 @@
+{
+  "A": {
+    "title": "Extraction and source detection (video tab state, page sources, SPA navigation, site reader output, manifest classification)",
+    "groups": [
+      { "id": "extension-detection", "cwd": "apps/desktop", "node": ["extensions/tests/grabber.test.js", "extensions/tests/videos.test.js", "extensions/tests/sources.test.js", "extensions/tests/panel.test.js"] },
+      { "id": "site-reader", "package": "voltget-helpers", "lib": true },
+      { "id": "corpus", "package": "voltget-media", "test": "corpus" }
+    ]
+  },
+  "B": {
+    "title": "Quality and track intelligence (best quality, duplicates, sizes, audio languages, subtitles, periods)",
+    "groups": [
+      { "id": "choices", "package": "voltget-media", "lib": true },
+      { "id": "tracks", "package": "voltget-media", "test": "tracks" },
+      { "id": "subtitles", "package": "voltget-media", "test": "subtitles" },
+      { "id": "plans", "package": "voltget-media", "test": "plan" },
+      { "id": "periods", "package": "voltget-media", "test": "periods" },
+      { "id": "analysis", "package": "voltget-app-api", "test": "media_analysis" }
+    ]
+  },
+  "C": {
+    "title": "Media processing (real FFmpeg: MP3, original audio, mux, remux, verification)",
+    "groups": [
+      { "id": "media-crate", "package": "voltget-media" },
+      { "id": "helpers-real", "package": "voltget-helpers", "test": "real_helpers", "needsHelpers": true },
+      { "id": "pipeline", "package": "voltget-app-api", "test": "media_pipeline", "needsHelpers": true, "testArgs": ["--test-threads", "2"] },
+      { "id": "mms", "package": "voltget-app-api", "test": "mms", "needsHelpers": true }
+    ]
+  },
+  "D": {
+    "title": "Browser integration (protocol, bridge, native host, extension, clipboard coexistence)",
+    "groups": [
+      { "id": "protocol", "package": "voltget-browser" },
+      { "id": "bridge", "package": "voltget-browser-bridge", "include_ignored": true },
+      { "id": "host", "package": "voltget-nm-host" },
+      { "id": "clipboard-rules", "package": "voltget-clipboard", "lib": true },
+      { "id": "extension", "cwd": "apps/desktop", "node": ["test-support/extension/policy.test.js", "test-support/extension/pack.test.js", "test-support/extension/compat.test.js", "extensions/tests/background.test.js", "extensions/tests/evidence.test.js", "extensions/tests/native.test.js", "extensions/tests/panel.test.js", "extensions/tests/sources.test.js", "extensions/tests/menus.test.js", "extensions/tests/videos.test.js", "extensions/tests/grabber.test.js"] }
+    ]
+  },
+  "E": {
+    "title": "Streaming and recovery (HLS/DASH, AES-128, live capture, retries, resume)",
+    "groups": [
+      { "id": "media", "package": "voltget-app-api", "test": "media" },
+      { "id": "live", "package": "voltget-app-api", "test": "live_capture", "include_ignored": true },
+      { "id": "preview", "package": "voltget-app-api", "test": "preview" },
+      { "id": "analysis", "package": "voltget-app-api", "test": "media_analysis" }
+    ]
+  },
+  "F": {
+    "title": "Packaging (the bundled helper manifest equals the approved pins; clean-Windows install is a separate, owner-provided run)",
+    "groups": [
+      { "id": "bundle-manifest", "package": "voltget-helpers", "test": "bundle_manifest" }
+    ]
+  },
+  "G": {
+    "title": "Security and robustness (hostile manifests, limits, protocol validation, helper integrity)",
+    "groups": [
+      { "id": "protocol-matrix", "package": "voltget-browser", "test": "protocol_matrix" },
+      { "id": "limits", "package": "voltget-media", "test": "limits" },
+      { "id": "corpus", "package": "voltget-media", "test": "corpus" },
+      { "id": "helper-integrity", "package": "voltget-helpers", "lib": true },
+      { "id": "confinement", "package": "voltget-app-api", "test": "local_confinement" }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: on-demand profile: each representation is one file with its
+     index (sidx) at a byte range. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" mediaPresentationDuration="PT1M4.5S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v1" bandwidth="1000000" width="854" height="480" codecs="avc1.4d401e">
+        <BaseURL>video-480.mp4</BaseURL>
+        <SegmentBase indexRange="820-1023"><Initialization range="0-819"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" lang="en">
+      <Representation id="a1" bandwidth="128000" codecs="mp4a.40.2">
+        <BaseURL>audio-en.mp4</BaseURL>
+        <SegmentBase indexRange="700-899"><Initialization range="0-699"/></SegmentBase>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

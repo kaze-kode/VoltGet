@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for pkg-config in a cross-build: it knows fontconfig alone, from $VG_SYSROOT/lib.
+mode=libs; lib=
+for a in "$@"; do [ "$a" = --modversion ] && mode=ver; lib=$a; done
+[ "$lib" = fontconfig ] || { echo "Package $lib was not found" >&2; exit 1; }
+if [ "$mode" = ver ]; then echo 2.13.1; else echo "-L$VG_SYSROOT/lib -lfontconfig"; fi

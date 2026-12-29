@@ -1,0 +1,124 @@
+# Protocol v1 request corpus: what the host and the app must do with each
+# frame a browser (or anything pretending to be one) can send.
+#
+#   name ;; expect ;; echoed id ;; semantic ;; frame
+#
+# expect     ok:<request kind> | bad_request | unsupported_version
+# echoed id  the id the error answer carries ("-" = empty: an id that is
+#            missing or invalid is never echoed)
+# semantic   for a frame that parses: the result of the request's own
+#            validate() (handoff, add item, client info), "ok", or "-" when the
+#            request has none; "a|b" accepts either (the URL parser decides
+#            which of two refusals a malformed scheme gets)
+# frame      the raw frame, to the end of the line. $INSTALL, $TOKEN and
+#            $ID65 are replaced by a valid install id, a valid token and a
+#            65-character id.
+#
+# Read by tests/protocol_matrix.rs. Frames that cannot be written on one
+# line (oversized, non-UTF-8, deeply nested) are built in that file.
+
+# ── well-formed ────────────────────────────────────────────────────────────
+status minimal ;; ok:status ;; r1 ;; - ;; {"v":1,"id":"r1","body":{"type":"status"}}
+status with auth ;; ok:status ;; r2 ;; - ;; {"v":1,"id":"r2","auth":{"install_id":"$INSTALL","token":"$TOKEN"},"body":{"type":"status"}}
+hello chrome ;; ok:hello ;; h1 ;; ok ;; {"v":1,"id":"h1","body":{"type":"hello","data":{"client":{"browser":"chrome","browser_version":"153.0.8010.53","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+hello opera ;; ok:hello ;; h2 ;; ok ;; {"v":1,"id":"h2","body":{"type":"hello","data":{"client":{"browser":"opera","browser_version":"120","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+hello other chromium ;; ok:hello ;; h3 ;; ok ;; {"v":1,"id":"h3","body":{"type":"hello","data":{"client":{"browser":"other_chromium","browser_version":"","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+hello version too long ;; ok:hello ;; h4 ;; too_long ;; {"v":1,"id":"h4","body":{"type":"hello","data":{"client":{"browser":"edge","browser_version":"123456789012345678901234567890123","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+hello install id upper case ;; ok:hello ;; h5 ;; invalid_id ;; {"v":1,"id":"h5","body":{"type":"hello","data":{"client":{"browser":"edge","browser_version":"1","extension_version":"0.1.0","install_id":"123E4567-E89B-42D3-A456-426614174000"}}}}
+pair request ;; ok:pair_request ;; p1 ;; ok ;; {"v":1,"id":"p1","launch":true,"body":{"type":"pair_request","data":{"client":{"browser":"firefox","browser_version":"156.0","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+pair poll ;; ok:pair_poll ;; p2 ;; - ;; {"v":1,"id":"p2","body":{"type":"pair_poll","data":{"install_id":"$INSTALL","pairing_id":"0123456789abcdef0123456789abcdef"}}}
+unpair ;; ok:unpair ;; u1 ;; - ;; {"v":1,"id":"u1","auth":{"install_id":"$INSTALL","token":"$TOKEN"},"body":{"type":"unpair"}}
+client state partial ;; ok:client_state ;; c1 ;; - ;; {"v":1,"id":"c1","body":{"type":"client_state","data":{"host_access":true}}}
+client state empty ;; ok:client_state ;; c2 ;; - ;; {"v":1,"id":"c2","body":{"type":"client_state","data":{}}}
+handoff status ;; ok:handoff_status ;; s1 ;; - ;; {"v":1,"id":"s1","body":{"type":"handoff_status","data":{"handoff_id":"$INSTALL"}}}
+handoff release ;; ok:handoff_release ;; s2 ;; - ;; {"v":1,"id":"s2","body":{"type":"handoff_release","data":{"handoff_id":"$INSTALL"}}}
+handoff full ;; ok:handoff ;; d1 ;; ok ;; {"v":1,"id":"d1","launch":true,"auth":{"install_id":"$INSTALL","token":"$TOKEN"},"body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://cdn.example.com/a/file.zip?x=1#frag","referrer":"https://example.com/page","file_name":"file.zip","mime":"application/zip","total_bytes":10,"private":false,"cookies":[{"name":"sid","value":"v","domain":".example.com","path":"/","secure":true,"host_only":false}],"user_agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/153.0"}}}
+handoff minimal ;; ok:handoff ;; d2 ;; ok ;; {"v":1,"id":"d2","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":true}}}
+handoff lan address ;; ok:handoff ;; d3 ;; ok ;; {"v":1,"id":"d3","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://192.168.1.20/share/file.zip","private":false}}}
+add stream ;; ok:add ;; a1 ;; ok ;; {"v":1,"id":"a1","body":{"type":"add","data":{"items":[{"url":"https://media.example.com/master.m3u8","kind":"stream","quality":"p1080"},{"url":"https://example.com/f.bin","kind":"file"}],"private":false,"start":true}}}
+media analyze ;; ok:media_analyze ;; m1 ;; - ;; {"v":1,"id":"m1","body":{"type":"media_analyze","data":{"page_url":"https://example.com/watch","candidates":[{"url":"https://media.example.com/master.m3u8","kind":"hls"}],"private":false}}}
+media analyze, one of several players ;; ok:media_analyze ;; m2 ;; - ;; {"v":1,"id":"m2","body":{"type":"media_analyze","data":{"page_url":"https://example.com/watch","candidates":[],"private":false,"progress":true,"fresh":true,"target":"f0-p2","duration_ms":754200,"several":true}}}
+media cancel ;; ok:media_cancel ;; m4 ;; - ;; {"v":1,"id":"m4","body":{"type":"media_cancel","data":{"request_id":"m2"}}}
+media download as mkv ;; ok:media_download ;; m5 ;; - ;; {"v":1,"id":"m5","body":{"type":"media_download","data":{"analysis_id":"k3F9qA2mZx7Lw0bT","option_id":"v1","private":false,"output":"mkv"}}}
+media download as avi ;; bad_request ;; m6 ;; - ;; {"v":1,"id":"m6","body":{"type":"media_download","data":{"analysis_id":"k3F9qA2mZx7Lw0bT","option_id":"v1","private":false,"output":"avi"}}}
+
+# ── envelope: refused before anything reads it ─────────────────────────────
+not json ;; bad_request ;; - ;; - ;; not json
+json array ;; bad_request ;; - ;; - ;; []
+json string ;; bad_request ;; - ;; - ;; "status"
+trailing bytes ;; bad_request ;; - ;; - ;; {"v":1,"id":"t1","body":{"type":"status"}}xyz
+byte order mark ;; bad_request ;; - ;; - ;; ﻿{"v":1,"id":"b1","body":{"type":"status"}}
+unknown top-level field ;; bad_request ;; e1 ;; - ;; {"v":1,"id":"e1","body":{"type":"status"},"extra":1}
+unknown request type ;; bad_request ;; e2 ;; - ;; {"v":1,"id":"e2","body":{"type":"run_command","data":{"cmd":"calc.exe"}}}
+unknown field in data ;; bad_request ;; e3 ;; - ;; {"v":1,"id":"e3","body":{"type":"handoff_status","data":{"handoff_id":"$INSTALL","path":"C:/"}}}
+unknown field in body ;; bad_request ;; e4 ;; - ;; {"v":1,"id":"e4","body":{"type":"status","admin":true}}
+unknown field in cookie ;; bad_request ;; e5 ;; - ;; {"v":1,"id":"e5","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"cookies":[{"name":"a","value":"b","domain":"example.com","path":"/","secure":true,"host_only":true,"http_only":true}]}}}
+unknown quality ;; bad_request ;; e6 ;; - ;; {"v":1,"id":"e6","body":{"type":"add","data":{"items":[{"url":"https://example.com/m.m3u8","kind":"stream","quality":"p8k"}],"private":false,"start":true}}}
+unknown browser ;; bad_request ;; e7 ;; - ;; {"v":1,"id":"e7","body":{"type":"hello","data":{"client":{"browser":"netscape","browser_version":"4","extension_version":"0.1.0","install_id":"$INSTALL"}}}}
+missing body ;; bad_request ;; e8 ;; - ;; {"v":1,"id":"e8"}
+missing version ;; bad_request ;; e9 ;; - ;; {"id":"e9","body":{"type":"status"}}
+missing id ;; bad_request ;; - ;; - ;; {"v":1,"body":{"type":"status"}}
+handoff missing private ;; bad_request ;; e10 ;; - ;; {"v":1,"id":"e10","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f"}}}
+duplicate key ;; bad_request ;; dup ;; - ;; {"v":1,"v":2,"id":"dup","body":{"type":"status"}}
+launch is not a boolean ;; bad_request ;; l1 ;; - ;; {"v":1,"id":"l1","launch":"yes","body":{"type":"status"}}
+negative total bytes ;; bad_request ;; n1 ;; - ;; {"v":1,"id":"n1","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"total_bytes":-1}}}
+
+# ── version ────────────────────────────────────────────────────────────────
+version 2 ;; unsupported_version ;; v2 ;; - ;; {"v":2,"id":"v2","body":{"type":"status"}}
+version 0 ;; unsupported_version ;; v0 ;; - ;; {"v":0,"id":"v0","body":{"type":"status"}}
+version negative ;; bad_request ;; vn ;; - ;; {"v":-1,"id":"vn","body":{"type":"status"}}
+version as text ;; bad_request ;; vs ;; - ;; {"v":"1","id":"vs","body":{"type":"status"}}
+version as float ;; bad_request ;; vf ;; - ;; {"v":1.0,"id":"vf","body":{"type":"status"}}
+version past u32 ;; bad_request ;; vb ;; - ;; {"v":4294967297,"id":"vb","body":{"type":"status"}}
+version 2 with a newer body ;; bad_request ;; v3 ;; - ;; {"v":2,"id":"v3","body":{"type":"future_request","data":{}}}
+
+# ── request ids: never echoed unless well formed ───────────────────────────
+id with a space ;; bad_request ;; - ;; - ;; {"v":1,"id":"bad id!","body":{"type":"status"}}
+id too long ;; bad_request ;; - ;; - ;; {"v":1,"id":"$ID65","body":{"type":"status"}}
+id empty ;; bad_request ;; - ;; - ;; {"v":1,"id":"","body":{"type":"status"}}
+id a number ;; bad_request ;; - ;; - ;; {"v":1,"id":5,"body":{"type":"status"}}
+id with markup ;; bad_request ;; - ;; - ;; {"v":1,"id":"<img src=x>","body":{"type":"status"}}
+id with a line break ;; bad_request ;; - ;; - ;; {"v":1,"id":"a\r\nb","body":{"type":"status"}}
+id echoed from a shape error ;; bad_request ;; keep-me_1 ;; - ;; {"v":1,"id":"keep-me_1","body":{"type":"handoff","data":{"cookie_secret":"hunter2"}}}
+
+# ── auth shape ─────────────────────────────────────────────────────────────
+token too short ;; bad_request ;; k1 ;; - ;; {"v":1,"id":"k1","auth":{"install_id":"$INSTALL","token":"short"},"body":{"type":"status"}}
+token upper case ;; bad_request ;; k2 ;; - ;; {"v":1,"id":"k2","auth":{"install_id":"$INSTALL","token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},"body":{"type":"status"}}
+install id not a uuid ;; bad_request ;; k3 ;; - ;; {"v":1,"id":"k3","auth":{"install_id":"../../etc/passwd","token":"$TOKEN"},"body":{"type":"status"}}
+auth extra field ;; bad_request ;; k4 ;; - ;; {"v":1,"id":"k4","auth":{"install_id":"$INSTALL","token":"$TOKEN","admin":true},"body":{"type":"status"}}
+auth missing token ;; bad_request ;; k5 ;; - ;; {"v":1,"id":"k5","auth":{"install_id":"$INSTALL"},"body":{"type":"status"}}
+
+# ── parses, then refused by the request's own validation ───────────────────
+handoff loopback ;; ok:handoff ;; x1 ;; blocked_address ;; {"v":1,"id":"x1","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://127.0.0.1:9222/json","private":false}}}
+handoff localhost name ;; ok:handoff ;; x2 ;; blocked_address ;; {"v":1,"id":"x2","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://api.localhost/","private":false}}}
+handoff metadata address ;; ok:handoff ;; x3 ;; blocked_address ;; {"v":1,"id":"x3","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://169.254.169.254/latest/meta-data/","private":false}}}
+handoff decimal loopback ;; ok:handoff ;; x4 ;; blocked_address ;; {"v":1,"id":"x4","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://2130706433/","private":false}}}
+handoff mapped loopback ;; ok:handoff ;; x5 ;; blocked_address ;; {"v":1,"id":"x5","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://[::ffff:127.0.0.1]/","private":false}}}
+handoff compatible loopback ;; ok:handoff ;; x6 ;; blocked_address ;; {"v":1,"id":"x6","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://[::127.0.0.1]/","private":false}}}
+handoff file scheme ;; ok:handoff ;; x7 ;; unsupported_scheme|invalid_url ;; {"v":1,"id":"x7","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"file:///C:/Windows/win.ini","private":false}}}
+handoff credentials in url ;; ok:handoff ;; x8 ;; embedded_credentials ;; {"v":1,"id":"x8","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://user:pass@example.com/x","private":false}}}
+handoff id upper case ;; ok:handoff ;; x9 ;; invalid_id ;; {"v":1,"id":"x9","body":{"type":"handoff","data":{"handoff_id":"123E4567-E89B-42D3-A456-426614174000","url":"https://example.com/f","private":false}}}
+handoff cookie for another site ;; ok:handoff ;; x10 ;; cookie ;; {"v":1,"id":"x10","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://files.example.com/f","private":false,"cookies":[{"name":"sid","value":"v","domain":"other.com","path":"/","secure":true,"host_only":false}]}}}
+handoff cookie value adds a cookie ;; ok:handoff ;; x11 ;; cookie ;; {"v":1,"id":"x11","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://files.example.com/f","private":false,"cookies":[{"name":"sid","value":"a; admin=1","domain":"files.example.com","path":"/","secure":true,"host_only":true}]}}}
+handoff secure cookie over http ;; ok:handoff ;; x12 ;; cookie ;; {"v":1,"id":"x12","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"http://files.example.com/f","private":false,"cookies":[{"name":"sid","value":"v","domain":"files.example.com","path":"/","secure":true,"host_only":true}]}}}
+handoff header injection in user agent ;; ok:handoff ;; x13 ;; control_characters ;; {"v":1,"id":"x13","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"user_agent":"Mozilla\r\nX-Injected: 1"}}}
+handoff non-ascii user agent ;; ok:handoff ;; x14 ;; control_characters ;; {"v":1,"id":"x14","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"user_agent":"Mozílla"}}}
+handoff blank file name ;; ok:handoff ;; x15 ;; empty ;; {"v":1,"id":"x15","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"file_name":"   "}}}
+handoff control char in file name ;; ok:handoff ;; x16 ;; control_characters ;; {"v":1,"id":"x16","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"file_name":"a\u0007b.zip"}}}
+handoff space in url ;; ok:handoff ;; x17 ;; invalid_url ;; {"v":1,"id":"x17","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://exa mple.com/","private":false}}}
+handoff javascript referrer ;; ok:handoff ;; x18 ;; unsupported_scheme|invalid_url ;; {"v":1,"id":"x18","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"referrer":"javascript:alert(1)"}}}
+add empty ;; ok:add ;; y1 ;; empty ;; {"v":1,"id":"y1","body":{"type":"add","data":{"items":[],"private":false,"start":true}}}
+add item loopback ;; ok:add ;; y2 ;; blocked_address ;; {"v":1,"id":"y2","body":{"type":"add","data":{"items":[{"url":"http://localhost:3000/","kind":"file"}],"private":false,"start":true}}}
+
+# ── observed (browser evidence, feature "observed") ───────────────────────
+handoff with evidence ;; ok:handoff ;; o1 ;; ok ;; {"v":1,"id":"o1","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/get/1","private":false,"observed":{"final_url":"https://cdn.example.net/f.bin?X-Amz-Signature=abc&X-Amz-Expires=600","method":"get","relation":"download","mime":"application/octet-stream","total_bytes":5}}}}
+handoff with post evidence parses ;; ok:handoff ;; o2 ;; ok ;; {"v":1,"id":"o2","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/form","private":false,"observed":{"final_url":"https://example.com/form","method":"post","relation":"navigation"}}}}
+evidence unknown method ;; bad_request ;; o3 ;; - ;; {"v":1,"id":"o3","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://example.com/f","method":"PUT","relation":"download"}}}}
+evidence unknown relation ;; bad_request ;; o4 ;; - ;; {"v":1,"id":"o4","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://example.com/f","method":"get","relation":"history"}}}}
+evidence unknown field ;; bad_request ;; o5 ;; - ;; {"v":1,"id":"o5","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://example.com/f","method":"get","relation":"download","headers":{"authorization":"Bearer x"}}}}}
+evidence missing url ;; bad_request ;; o6 ;; - ;; {"v":1,"id":"o6","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"method":"get","relation":"download"}}}}
+evidence loopback ;; ok:handoff ;; o7 ;; blocked_address ;; {"v":1,"id":"o7","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"http://127.0.0.1:9222/json","method":"get","relation":"download"}}}}
+evidence with credentials ;; ok:handoff ;; o8 ;; embedded_credentials ;; {"v":1,"id":"o8","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://u:p@cdn.example.net/f","method":"get","relation":"download"}}}}
+evidence cookie for another site ;; ok:handoff ;; o9 ;; cookie ;; {"v":1,"id":"o9","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://cdn.example.net/f","method":"get","relation":"download","cookies":[{"name":"s","value":"v","domain":"bank.example","path":"/","secure":true,"host_only":true}]}}}}
+evidence mime with a line break ;; ok:handoff ;; o10 ;; control_characters ;; {"v":1,"id":"o10","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"https://cdn.example.net/f","method":"get","relation":"download","mime":"text/html\r\nX: 1"}}}}
+evidence javascript url ;; ok:handoff ;; o11 ;; unsupported_scheme|invalid_url ;; {"v":1,"id":"o11","body":{"type":"handoff","data":{"handoff_id":"$INSTALL","url":"https://example.com/f","private":false,"observed":{"final_url":"javascript:alert(1)","method":"get","relation":"download"}}}}

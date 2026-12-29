@@ -1,0 +1,31 @@
+[package]
+name = "voltget-debrid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Debrid providers for VoltGet: the provider-neutral layer, and Real-Debrid."
+
+[dependencies]
+# No network stack of its own: the Core hands it a transport, which is how
+# the product's proxy, adapter policy and TLS reach these calls unchanged.
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+urlencoding = { workspace = true }
+tokio = { workspace = true }
+
+[features]
+# A provider that answers like the real one, for tests. Never built into the app.
+test-support = []
+
+# A provider to point a development build at, for looking at the app by hand.
+[[example]]
+name = "qa_debrid_provider"
+required-features = ["test-support"]
+
+[dev-dependencies]
+anyhow = "1"
+voltget-debrid = { path = ".", features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

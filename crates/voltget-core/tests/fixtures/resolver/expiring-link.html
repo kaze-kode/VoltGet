@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Resolver corpus. Class: expiring link. The page hands out a signed link
+     whose signature ({SIG}) changes over time; an old one is refused (403).
+     Expected: an expired link is never taken; reading the page again gives
+     the current one, which is. -->
+<html>
+<head><meta charset="utf-8"><title>report-2026.zip</title></head>
+<body>
+<a id="downloadButton" href="/cdn/Ab12cd34/report-2026.zip?expires=4000000000&amp;sig={SIG}">Download report-2026.zip</a>
+<a href="/help">Help</a>
+</body>
+</html>

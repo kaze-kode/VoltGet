@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Hostile: a BaseURL pointing at the local disk. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10S">
+  <BaseURL>file:///C:/Users/</BaseURL>
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" bandwidth="1"><BaseURL>secrets.mp4</BaseURL></Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

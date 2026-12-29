@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: a clear programme with a Widevine-protected period. Refused. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT20S">
+  <Period duration="PT10S">
+    <AdaptationSet mimeType="video/mp4"><Representation id="v" bandwidth="1" height="720"><BaseURL>v1.mp4</BaseURL></Representation></AdaptationSet>
+  </Period>
+  <Period duration="PT10S">
+    <AdaptationSet mimeType="video/mp4">
+      <ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>
+      <Representation id="v" bandwidth="1" height="720"><BaseURL>v2.mp4</BaseURL></Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

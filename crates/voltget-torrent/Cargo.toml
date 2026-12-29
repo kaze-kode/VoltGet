@@ -1,0 +1,59 @@
+[package]
+name = "voltget-torrent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "BitTorrent transfers for VoltGet: magnet and .torrent input, path safety, and the engine the Core drives."
+
+[dependencies]
+voltget-core = { path = "../voltget-core" }
+# The torrent engine: libtorrent, through VoltGet's C shim (docs/TORRENT.md).
+# Building it needs the pinned native tree (docs/TORRENT.md, "Building").
+voltget-torrent-lt = { path = "../voltget-torrent-lt", features = ["native"] }
+# librqbit only seeds in tests (a second, independent BitTorrent
+# implementation to interoperate with); never built into VoltGet.
+librqbit = { version = "9.0.1", default-features = false, features = ["rust-tls"], optional = true }
+anyhow = "1"
+# SHA-1 and SHA-256 of info dictionaries (v1 and v2 identities).
+ring = "0.17"
+serde_json = { workspace = true }
+bytes = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+# Reading proxy addresses and tracker URLs.
+url = "2.5"
+
+[target.'cfg(unix)'.dependencies]
+# The IPv6-only probe of a listening port (`engine::port_free`).
+libc = "0.2"
+
+[features]
+# A local swarm for tests, never built into the app. See `testing`.
+test-support = ["dep:librqbit", "voltget-torrent-lt/test-hooks"]
+# Kept so older feature lists still build: libtorrent is always the engine now.
+libtorrent = []
+
+# Named for what it seeds: the workspace already has a `qa_seed` example that
+# fills the library with downloads, and two examples cannot share a name.
+[[example]]
+name = "qa_seed_torrent"
+required-features = ["test-support"]
+
+[[example]]
+name = "qa_seed_many"
+required-features = ["test-support"]
+
+[dev-dependencies]
+anyhow = "1"
+voltget-torrent = { path = ".", features = ["test-support"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+voltget-testserver = { path = "../voltget-testserver" }
+
+[target.'cfg(windows)'.dev-dependencies]
+# The disk I/O benchmark reads its own memory counters.
+windows-sys = { version = "0.59", features = ["Win32_System_ProcessStatus", "Win32_System_Threading"] }

@@ -1,0 +1,36 @@
+[package]
+name = "voltget-helpers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Optional media helpers (FFmpeg, ffprobe, yt-dlp): approved-build resolution, confined process execution, structured results."
+
+[dependencies]
+tokio = { workspace = true, features = ["process"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+url = "2.5"
+rand = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# process.rs on Linux: the helper's own process group, PR_SET_PDEATHSIG,
+# nice, RLIMIT_DATA and O_NOFOLLOW.
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+# The independent MP3 frame check in tests/real_helpers.rs.
+voltget-media = { path = "../voltget-media" }

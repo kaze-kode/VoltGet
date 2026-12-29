@@ -1,0 +1,13 @@
+[package]
+name = "voltget-versioninfo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Build-time helper: the Windows VERSIONINFO VoltGet's own executables carry."
+publish = false
+
+# Used only as a build-dependency, from build.rs. It never links into a
+# shipped binary; the resource it compiles does.
+[dependencies]
+embed-resource = "3"

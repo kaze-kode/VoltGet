@@ -1,0 +1,1498 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// A download's Properties, "Advanced Settings" (windows/PropertiesWindow.tsx): the window's heading over the file's
+// name and its state; a sidebar of sections with their glyphs beside the section's own heading over its rows; Open,
+// Open Folder and Close. 640 x 484 under the title bar (Tauri windows.rs `Properties`), at least 540 x 400,
+// resizable. One window per download (props.rs).
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Select, Field, Checkbox, HRow, VCol, Txt, Bdi, WTxt, WebScrollBar } from "widgets.slint";
+import { ButtonBar } from "add.slint";
+import { Dialog } from "main.slint";
+
+// A row of a .kv-table. `kind`: 0 text, 1 an error (.error-text; `detail` is its technical detail), 2 a path (`lead`
+// the folders, `v` its last part, Copy Path beside it), 3 the priority select, 4 the speed-limit select, 5 a
+// warning (.warn-text), 6 the upload-limit select (Peers), 7 a note (.opt-help), 8 a hash (.mono)
+export struct PropRow { k: string, v: string, kind: int, lead: string, detail: string }
+
+// A section of the sidebar: its glyph (`icon`, an index into SECTION_ICON below) and its name
+export struct PropTab { id: string, label: string, icon: int }
+
+// An export to a cloud destination (Exports): its state (tone 0 muted, 1 ok, 2 warn), what else is said of it, and
+// which of Sign In Again, Cancel and Retry it offers
+export struct ExportRow { seq: int, label: string, state: string, tone: int, notes: string, error: string, detail: string, reconnect: bool, cancel: bool, retry: bool }
+
+// A torrent's file (Files): its path below the torrent's folder, how much of it is here, its size; whether it is
+// chosen and its priority (an index into the window's `file-prios`); `editing`: its name is being changed
+export struct TorFile { index: int, name: string, tip: string, pct: string, size: string, selected: bool, prio: int, editing: bool }
+
+// A peer (PeerList): its address and what else the engine says of it, its client, how it is reached, how much it
+// has, the rates this window worked out, and what it sent and received
+export struct PeerLine { address: string, detail: string, cells: [string] }
+
+// A tracker (Trackers): its address, masked, and how it last answered
+export struct TrackerLine { url: string, answer: string }
+
+// What this window says (ui/Toasts.tsx, one in each window; round 98, R9): `kind` 0 done, 1 told, 2 a warning;
+// `detail` a second line (an exported file's path)
+export struct PropToast { shown: bool, kind: int, text: string, detail: string, dismiss: string }
+
+// .opt-help: 12 px, --text-2, 1.42 lines
+component Help inherits WTxt {
+    font-size: Theme.fs-sm;
+    color: Theme.text-2;
+    css-lh: Theme.help-lh;
+}
+
+// .field in the panel: the label (minmax(120px, 30%)), the control, its help under it
+component FieldLine inherits HRow {
+    in property <string> label;
+    in property <string> help;
+    in property <length> label-w;
+    spacing: Theme.s3;
+    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+        width: root.label-w;
+        alignment: start;
+        padding-top: 4.9px;
+        WTxt { text: root.label; color: Theme.text; }
+    }
+    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        @children
+        if root.help != "": Help { text: root.help; }
+    }
+}
+
+// a checkbox of the panel (input[type=checkbox]: 15 px; Space ticks it)
+component Tick inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> on: true;
+    in property <string> label;
+    // `title`: what else is said of it (a renamed file's own name; round 98, R15)
+    in property <string> help;
+    callback toggled();
+    width: 15px;
+    height: 15px;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-description: root.help;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.on;
+    accessible-action-default => { if (root.on) { root.toggled(); } }
+    fs := FocusScope {
+        enabled: root.on;
+        key-pressed(e) => {
+            if (e.text == " ") { root.toggled(); return accept; }
+            return reject;
+        }
+        changed has-focus => { if (!self.has-focus) { root.pointer = false; } }
+        TouchArea { enabled: root.on; clicked => { root.pointer = true; fs.focus(); root.toggled(); } }
+    }
+    // :focus-visible: the ring for the keyboard, not after a click
+    property <bool> pointer;
+    Rectangle {
+        border-radius: 3px;
+        border-width: root.checked ? 0 : 1px;
+        border-color: Theme.text-2;
+        background: root.checked ? Theme.accent : Theme.input;
+        opacity: root.on ? 1 : 0.5;
+        if root.checked: Icon { source: @image-url("icons/check.svg"); size: 12px; tint: Theme.on-accent; }
+    }
+    if fs.has-focus && !root.pointer: Rectangle { x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: 5px; border-width: 2px; border-color: Theme.focus; }
+}
+
+// .list-table.files .lt-row: a grid of minmax(0, 1fr) 8rem 3.5rem, 12 px apart both ways, 2 px 12 px inside: the
+// box and the name (with Rename), the priority, how much is here; its size wraps to the next line, under the name
+// (the reference's four cells in three columns).
+component FileRowView inherits Rectangle {
+    in property <TorFile> f;
+    in property <bool> first;
+    in property <bool> native;
+    in property <bool> editable;
+    in property <bool> busy;
+    in property <[string]> prios;
+    in-out property <string> draft;
+    callback toggled();
+    callback prio(int);
+    callback rename();
+    callback rename-save();
+    callback rename-cancel();
+    height: 2px + 28px + Theme.s3 + Theme.fs * Theme.lh + 2px + (root.first ? 0 : 1px);
+    if !root.first: Rectangle { y: 0; height: 1px; background: Theme.border; }
+    Txt {
+        y: (root.first ? 0 : 1px) + 2px + 28px + Theme.s3;
+        width: root.width - 2 * Theme.s3 - 128px - 56px - 2 * Theme.s3;
+        height: Theme.fs * Theme.lh;
+        x: I18n.rtl ? root.width - Theme.s3 - self.width : Theme.s3;
+        text: root.f.size;
+        color: Theme.text-2;
+        vertical-alignment: center;
+    }
+    HRow {
+        y: (root.first ? 0 : 1px) + 2px;
+        height: 28px;
+        pad-start: Theme.s3;
+        pad-end: Theme.s3;
+        spacing: Theme.s3;
+        // label.tor-file: a click on the name ticks the box
+        Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+            horizontal-stretch: 1;
+            min-width: 0;
+            preferred-width: 0;
+            if !root.f.editing: TouchArea { enabled: root.editable && !root.busy; clicked => { root.toggled(); } }
+            HRow {
+                spacing: Theme.s2;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    // its name is the whole path; a renamed file says the name the torrent gave it (the reference's `title`)
+                    Tick { checked: root.f.selected; on: root.editable && !root.busy; label: root.f.name; help: root.f.tip; toggled => { root.toggled(); } }
+                }
+                if !root.f.editing: Text { layout-order: I18n.rtl ? -2000 : 0;
+                    horizontal-stretch: 1;
+                    text: root.f.name;
+                    color: Theme.text;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-alignment: I18n.align-start;
+                    accessible-role: none;
+                }
+                // Rename: its path below the torrent's folder
+                if !root.f.editing && root.native: VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                    alignment: center;
+                    Btn {
+                        width: 26px;
+                        kind: 2;
+                        small: true;
+                        pad: 0;
+                        has-icon: true;
+                        icon: @image-url("icons/pencil.svg");
+                        icon-size: 16px;
+                        enabled: !root.busy;
+                        label: I18n.t1("torrent.rename.of", "file", root.f.name);
+                        help: I18n.t("torrent.rename.title");
+                        clicked => { root.rename(); }
+                    }
+                }
+                // .rename-row: the name, Save, Cancel; Enter and Escape end the rename, not the window
+                if root.f.editing: FocusScope { layout-order: I18n.rtl ? -2000 : 0;
+                    horizontal-stretch: 1;
+                    focus-on-tab-navigation: false;
+                    capture-key-pressed(e) => {
+                        if (e.text == Key.Escape) { root.rename-cancel(); return accept; }
+                        return reject;
+                    }
+                    HRow {
+                        spacing: Theme.s1;
+                        Field {
+                            layout-order: I18n.rtl ? -1000 : 0;
+                            horizontal-stretch: 1;
+                            ltr: true;
+                            text <=> root.draft;
+                            // autoFocus (round 98, R7): `focus-req: 1` alone never ran, being the box's first value
+                            init => { self.focus-input(); }
+                            focus-req: 1;
+                            enabled: !root.busy;
+                            label: I18n.t1("torrent.rename.newName", "file", root.f.name);
+                            accepted => { root.rename-save(); }
+                        }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; width: 26px; small: true; pad: 0; has-icon: true; icon: @image-url("icons/check.svg"); icon-size: 16px; label: I18n.t("common.save"); enabled: !root.busy; clicked => { root.rename-save(); } }
+                        Btn { layout-order: I18n.rtl ? -3000 : 0; width: 26px; kind: 2; small: true; pad: 0; has-icon: true; icon: @image-url("icons/x.svg"); icon-size: 16px; label: I18n.t("common.cancel"); enabled: !root.busy; clicked => { root.rename-cancel(); } }
+                    }
+                }
+            }
+        }
+        if root.native: Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+            width: 128px;
+            if root.f.selected: Select {
+                x: I18n.rtl ? parent.width - self.width : 0;
+                width: 110px;
+                y: (parent.height - self.height) / 2;
+                options: root.prios;
+                current: root.f.prio;
+                controlled: true;
+                enabled: !root.busy;
+                label: I18n.t1("torrent.priorityOf", "file", root.f.name);
+                chosen(n) => { root.prio(n); }
+            }
+        }
+        Txt { layout-order: I18n.rtl ? -3000 : 0; width: 56px; text: root.f.pct; color: Theme.text-2; vertical-alignment: center; horizontal-alignment: I18n.align-end; }
+    }
+}
+
+// .list-table.peers: eight columns at their readable minimums (766 px across); narrower, the list moves sideways
+// in its own box
+component PeerCols inherits HRow {
+    in property <[string]> cells;
+    in property <bool> head;
+    in property <string> tip;
+    height: root.head ? 26px : 32px;
+    pad-start: Theme.s3;
+    pad-end: Theme.s3;
+    spacing: Theme.s2;
+    for c[i] in root.cells: Txt {
+        layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+        width: i == 0 ? 150px : i == 1 ? 128px : i == 2 ? 64px : i == 3 ? 56px : 72px;
+        text: c;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: root.head ? Theme.fs-sm : Theme.fs;
+        font-weight: root.head ? 600 : 400;
+        font-family: !root.head && i == 0 ? Theme.mono : (Theme.font == "Inter Variable" ? "Inter Options" : Theme.font);
+        color: root.head ? Theme.text-2 : Theme.text;
+        accessible-description: i == 0 ? root.tip : "";
+    }
+}
+
+// .list-table.net (NetworkTab): nine columns at their readable minimums (936 px across); narrower, the table moves
+// sideways in its own box, as the peers' does. Each row is a PeerLine: the network's name in `address`, what a screen
+// reader says of it in `detail`.
+component NetCols inherits HRow {
+    in property <[string]> cells;
+    in property <bool> head;
+    in property <string> tip;
+    height: root.head ? 26px : 32px;
+    pad-start: Theme.s3;
+    pad-end: Theme.s3;
+    spacing: Theme.s2;
+    for c[i] in root.cells: Txt {
+        layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+        width: i == 0 ? 160px : i == 1 ? 96px : i == 2 ? 140px : i == 3 ? 100px : i == 4 ? 56px : i == 5 ? 72px : i == 6 ? 80px : i == 7 ? 56px : 88px;
+        text: c;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: root.head ? Theme.fs-sm : Theme.fs;
+        font-weight: root.head ? 600 : 400;
+        color: root.head ? Theme.text-2 : Theme.text;
+        accessible-description: i == 0 ? root.tip : "";
+    }
+}
+
+// Connections' requests (RC2 issue 10): eight columns at their readable minimums (916 px across); narrower, the table
+// moves sideways in its own box, as Network's does. Each row is a PeerLine: its segment in `address`, what a screen
+// reader says of it in `detail`.
+component ReqCols inherits HRow {
+    in property <[string]> cells;
+    in property <bool> head;
+    in property <string> tip;
+    height: root.head ? 26px : 32px;
+    pad-start: Theme.s3;
+    pad-end: Theme.s3;
+    spacing: Theme.s2;
+    for c[i] in root.cells: Txt {
+        layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+        width: i == 0 ? 56px : i == 1 ? 132px : i == 2 ? 164px : i == 3 ? 144px : i == 4 ? 100px : i == 5 ? 72px : i == 6 ? 80px : 88px;
+        text: c;
+        overflow: elide;
+        vertical-alignment: center;
+        font-size: root.head ? Theme.fs-sm : Theme.fs;
+        font-weight: root.head ? 600 : 400;
+        color: root.head ? Theme.text-2 : Theme.text;
+        accessible-description: i == 0 ? root.tip : "";
+    }
+}
+
+// A row of buttons that wraps (.section-actions { flex-wrap: wrap }; round 98, R11): up to three, each as wide as
+// its words; one that does not fit beside those before it goes to the next line, so a longer language is never cut
+// in the middle of a word (the rows were single lines whose buttons shrank). A button that is not `-on` takes no
+// room. `at-end`: justify-content: flex-end. Mirrored under dir=rtl.
+component BtnFlow inherits Rectangle {
+    in property <string> a;
+    in property <bool> a-on: true;
+    in property <bool> a-enabled: true;
+    in property <int> a-kind;
+    in property <image> a-icon;
+    in property <bool> a-has-icon;
+    in property <string> b;
+    in property <bool> b-on: b != "";
+    in property <bool> b-enabled: true;
+    in property <int> b-kind;
+    in property <image> b-icon;
+    in property <bool> b-has-icon;
+    in property <string> c;
+    in property <bool> c-on: c != "";
+    in property <bool> c-enabled: true;
+    in property <int> c-kind;
+    in property <image> c-icon;
+    in property <bool> c-has-icon;
+    in property <bool> small: true;
+    in property <bool> at-end;
+    callback act(int);
+    property <length> gap: Theme.s2;
+    property <length> bh: root.small ? 26px : Theme.control-h;
+    // each button's own width, which it reports (it is behind an `if`)
+    property <length> na;
+    property <length> nb;
+    property <length> nc;
+    property <length> wa: root.a-on ? min(root.na, root.width) : 0;
+    property <length> wb: root.b-on ? min(root.nb, root.width) : 0;
+    property <length> wc: root.c-on ? min(root.nc, root.width) : 0;
+    // where each starts on its line, and whether it took a new one
+    property <bool> b-wraps: root.b-on && root.a-on && root.wa + root.gap + root.wb > root.width;
+    property <length> xb: root.b-wraps || !root.a-on ? 0 : root.wa + root.gap;
+    property <length> c-before: root.b-on ? root.xb + root.wb : root.wa;
+    property <bool> c-wraps: root.c-on && root.c-before > 0 && root.c-before + root.gap + root.wc > root.width;
+    property <length> xc: root.c-wraps || root.c-before <= 0 ? 0 : root.c-before + root.gap;
+    property <int> lb: root.b-wraps ? 1 : 0;
+    property <int> lc: (root.b-on ? root.lb : 0) + (root.c-wraps ? 1 : 0);
+    // each line's width (justify-content: flex-end sets it against the row's end)
+    pure function line-w(l: int) -> length {
+        max(l == 0 ? root.wa : 0, max(root.b-on && root.lb == l ? root.xb + root.wb : 0, root.c-on && root.lc == l ? root.xc + root.wc : 0))
+    }
+    pure function place(off: length, w: length, l: int) -> length {
+        I18n.rtl ? root.width - (off + (root.at-end ? root.width - root.line-w(l) : 0)) - w : off + (root.at-end ? root.width - root.line-w(l) : 0)
+    }
+    out property <int> lines: !root.a-on && !root.b-on && !root.c-on ? 0 : 1 + max(root.b-on ? root.lb : 0, root.c-on ? root.lc : 0);
+    // tests: how much of a button's words is cut, and how far a line runs past the row
+    out property <length> cut: max(0px, (root.a-on ? root.na : 0) - root.wa) + max(0px, (root.b-on ? root.nb : 0) - root.wb) + max(0px, (root.c-on ? root.nc : 0) - root.wc);
+    out property <length> over: max(0px, max(root.line-w(0), max(root.line-w(1), root.line-w(2))) - root.width);
+    height: root.lines * root.bh + max(0, root.lines - 1) * root.gap;
+    if root.a-on: Btn {
+        x: root.place(0, root.wa, 0);
+        y: 0;
+        width: root.wa;
+        small: root.small; kind: root.a-kind; has-icon: root.a-has-icon; icon: root.a-icon; icon-size: 16px; text: root.a; enabled: root.a-enabled;
+        init => { root.na = self.preferred-width; }
+        changed preferred-width => { root.na = self.preferred-width; }
+        clicked => { root.act(0); }
+    }
+    if root.b-on: Btn {
+        x: root.place(root.xb, root.wb, root.lb);
+        y: root.lb * (root.bh + root.gap);
+        width: root.wb;
+        small: root.small; kind: root.b-kind; has-icon: root.b-has-icon; icon: root.b-icon; icon-size: 16px; text: root.b; enabled: root.b-enabled;
+        init => { root.nb = self.preferred-width; }
+        changed preferred-width => { root.nb = self.preferred-width; }
+        clicked => { root.act(1); }
+    }
+    if root.c-on: Btn {
+        x: root.place(root.xc, root.wc, root.lc);
+        y: root.lc * (root.bh + root.gap);
+        width: root.wc;
+        small: root.small; kind: root.c-kind; has-icon: root.c-has-icon; icon: root.c-icon; icon-size: 16px; text: root.c; enabled: root.c-enabled;
+        init => { root.nc = self.preferred-width; }
+        changed preferred-width => { root.nc = self.preferred-width; }
+        clicked => { root.act(2); }
+    }
+}
+
+// <textarea class="input mono" rows=5> (Trackers' list being edited)
+component TrkArea inherits Rectangle {
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    in property <string> label;
+    height: 5 * Theme.fs-sm * 1.45 + 2 * Theme.s2 + 2px;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.focus : Theme.border-strong;
+    background: Theme.input;
+    forward-focus: ti;
+    accessible-role: text-input;
+    accessible-label: root.label;
+    accessible-value: ti.text;
+    accessible-action-set-value(v) => { ti.text = v; root.text = v; }
+    if ti.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+    Rectangle {
+        clip: true;
+        ti := TextInput {
+            x: Theme.s2 + 1px;
+            y: Theme.s2 + 1px;
+            width: parent.width - 2 * Theme.s2 - 2px;
+            height: parent.height - 2 * Theme.s2 - 2px;
+            text <=> root.text;
+            enabled: root.enabled;
+            single-line: false;
+            wrap: no-wrap;
+            font-size: Theme.fs-sm;
+            font-family: Theme.mono;
+            color: root.enabled ? Theme.text : Theme.text-disabled;
+            horizontal-alignment: left;
+            selection-background-color: Theme.accent.transparentize(0.55);
+            selection-foreground-color: Theme.text;
+            accessible-role: none;
+        }
+    }
+}
+
+// SECTION_ICON (ui/icons.tsx), in PropTab.icon order
+global Glyphs {
+    out property <[image]> section: [
+        @image-url("icons/info.svg"), @image-url("icons/gauge.svg"), @image-url("icons/folder.svg"), @image-url("icons/users.svg"),
+        @image-url("icons/radio-tower.svg"), @image-url("icons/upload.svg"), @image-url("icons/layers.svg"), @image-url("icons/network.svg"),
+    ];
+}
+
+// .props-nav-item: 30 px, 0 10 px inside, the glyph and the name 10 px apart; the hovered one --hover, the chosen one
+// --selected with the Volt rail at its start. One tab stop for the list (role=tablist: the chosen tab's); the arrows
+// move between them.
+component NavItem inherits Rectangle {
+    in property <PropTab> tab;
+    in property <bool> active;
+    in property <bool> narrow;
+    in property <int> focus-req;
+    callback picked();
+    callback key(string) -> bool;
+    out property <bool> has-focus: fs.has-focus;
+    changed focus-req => { if (root.active && focus-req > 0) { root.pointer = false; fs.focus(); } }
+    // :focus-visible: the ring for the keyboard, not after a click
+    property <bool> pointer;
+    height: 30px;
+    border-radius: Theme.r2;
+    background: root.active ? Theme.selected : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: tab.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.picked(); }
+    fs := FocusScope {
+        focus-on-tab-navigation: root.active;
+        changed has-focus => { if (!self.has-focus) { root.pointer = false; } }
+        key-pressed(e) => {
+            if (root.key(e.text)) { return accept; }
+            if (e.text == " " || e.text == "\n") { root.picked(); return accept; }
+            return reject;
+        }
+        // the item's own click (a focus scope keeps it from an area below)
+        ta := TouchArea { clicked => { root.pointer = true; fs.focus(); root.picked(); } }
+    }
+    // the Volt rail: 7 px from the top and the bottom, rounded at its end
+    if root.active: Rectangle {
+        x: I18n.rtl ? parent.width - Theme.rail-w : 0;
+        y: 7px;
+        width: Theme.rail-w;
+        height: parent.height - 14px;
+        background: Theme.rail;
+        border-top-right-radius: I18n.rtl ? 0 : 2px;
+        border-bottom-right-radius: I18n.rtl ? 0 : 2px;
+        border-top-left-radius: I18n.rtl ? 2px : 0;
+        border-bottom-left-radius: I18n.rtl ? 2px : 0;
+    }
+    HRow {
+        pad-start: root.narrow ? 8px : 10px;
+        pad-end: root.narrow ? 8px : 10px;
+        spacing: root.narrow ? 8px : 10px;
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: center;
+            Icon { source: Glyphs.section[tab.icon]; size: 16px; tint: root.active || ta.has-hover ? Theme.text : Theme.text-2; }
+        }
+        Txt { layout-order: I18n.rtl ? -2000 : 0;
+            horizontal-stretch: 1;
+            text: tab.label;
+            overflow: elide;
+            vertical-alignment: center;
+            color: root.active || ta.has-hover ? Theme.text : Theme.text-2;
+        }
+    }
+    if fs.has-focus && !root.pointer: Rectangle { border-radius: Theme.r2; border-width: 2px; border-color: Theme.focus; }
+}
+
+// .kv-table: the names (--text-2, as wide as the longest and 12 px, at the top of their row) and the values; a line
+// between rows, 4 px above and below each.
+component KvTable inherits VerticalLayout {
+    in property <[PropRow]> rows;
+    in property <[string]> priorities;
+    in property <int> priority;
+    in property <[string]> limits;
+    in property <int> limit;
+    in property <[string]> uploads;
+    in property <int> upload;
+    in property <bool> copied;
+    callback priority-chosen(int);
+    callback limit-chosen(int);
+    callback upload-chosen(int);
+    callback copy-path();
+    // the value column's width, set when the table's changes (the path's two parts are fitted to it)
+    property <length> td-w;
+    changed width => { root.td-w = self.width - meas.preferred-width - Theme.s3; }
+    init => { root.td-w = self.width - meas.preferred-width - Theme.s3; }
+    spacing: 0;
+    // the longest name, measured: `width: 1%; white-space: nowrap`
+    Rectangle {
+        height: 0;
+        width: 0;
+        meas := VerticalLayout { visible: false; for r in root.rows: Text { text: r.k; } }
+    }
+    // Round 98 (R12): a select is as wide as its longest choice (.fit-select: `width: auto; min-width: 110px`),
+    // never wider than the value column. At a fixed 110 px (168 for the upload limit) a longer language's choice
+    // was cut: Russian's "Unlimited" read "Без огр…". Each select's choices are measured on texts never shown;
+    // around its words a select has 12 px at the start, 6 px, its 14 px chevron and 8 px (2 px to spare).
+    Rectangle { height: 0; width: 0; pmeas := VerticalLayout { visible: false; for o in root.priorities: Text { text: o; } } }
+    Rectangle { height: 0; width: 0; lmeas := VerticalLayout { visible: false; for o in root.limits: Text { text: o; } } }
+    Rectangle { height: 0; width: 0; umeas := VerticalLayout { visible: false; for o in root.uploads: Text { text: o; } } }
+    property <length> sel-most: max(110px, root.td-w);
+    property <length> prio-need: pmeas.preferred-width + 42px;
+    property <length> limit-need: lmeas.preferred-width + 42px;
+    property <length> upload-need: umeas.preferred-width + 42px;
+    property <length> prio-w: min(max(110px, root.prio-need), root.sel-most);
+    property <length> limit-w: min(max(110px, root.limit-need), root.sel-most);
+    property <length> upload-w: min(max(110px, root.upload-need), root.sel-most);
+    // tests: how much of a select's longest choice does not fit it
+    out property <length> sel-cut: max(0px, root.prio-need - root.prio-w) + max(0px, root.limit-need - root.limit-w) + max(0px, root.upload-need - root.upload-w);
+    for r[i] in root.rows: Rectangle {
+        accessible-role: none;
+        if i > 0: Rectangle { y: 0; height: 1px; background: Theme.border; }
+        HRow {
+            padding-top: i > 0 ? 5px : 4px;
+            padding-bottom: 4px;
+            spacing: Theme.s3;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                alignment: start;
+                Txt { width: meas.preferred-width; height: Theme.fs * Theme.lh; vertical-alignment: center; text: r.k; color: Theme.text-2; }
+            }
+            if r.kind == 0 || r.kind == 1 || r.kind == 5 || r.kind == 7 || r.kind == 8: WTxt { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                text: r.v;
+                font-size: r.kind == 7 || r.kind == 8 ? Theme.fs-sm : Theme.fs;
+                font-family: r.kind == 8 ? Theme.mono : (Theme.font == "Inter Variable" ? "Inter Options" : Theme.font);
+                css-lh: r.kind == 7 ? Theme.help-lh : Theme.lh;
+                color: r.kind == 1 ? Theme.error : r.kind == 5 ? Theme.warn : r.kind == 7 ? Theme.text-2 : Theme.text;
+                accessible-label: r.k + ": " + r.v;
+                accessible-description: r.detail;
+            }
+            // Saved to: one line, the folders shortened at their end, the file's own name whole, Copy Path beside it
+            if r.kind == 2: pv := HRow { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                spacing: Theme.s1;
+                property <length> last-w: min(last.preferred-width, max(0px, root.td-w - 26px - 15px));
+                // .path-mid, left to right in every language
+                HorizontalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    spacing: 0;
+                    lead := Text {
+                        text: r.lead;
+                        color: Theme.text;
+                        width: min(self.preferred-width, max(15px, root.td-w - 26px - pv.last-w));
+                        height: Theme.fs * Theme.lh;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-label: r.k + ": " + r.lead + r.v;
+                    }
+                    last := Text { text: r.v; color: Theme.text; width: pv.last-w; height: Theme.fs * Theme.lh; vertical-alignment: center; overflow: elide; accessible-role: none; }
+                }
+                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                    alignment: center;
+                    Btn {
+                        width: 22px;
+                        height: 22px;
+                        kind: 2;
+                        small: true;
+                        pad: 0;
+                        has-icon: true;
+                        icon: root.copied ? @image-url("icons/check.svg") : @image-url("icons/copy.svg");
+                        icon-size: 16px;
+                        label: root.copied ? I18n.t("props.pathCopied") : I18n.t("props.copyPath");
+                        help: self.label;
+                        clicked => { root.copy-path(); }
+                    }
+                }
+                Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+            }
+            // select.input.narrow: 110 px at least, as wide as its longest choice (round 98, R12)
+            if r.kind == 3: HRow { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                Select { layout-order: I18n.rtl ? -1000 : 0; width: root.prio-w; label: I18n.t("priority.label"); options: root.priorities; current: root.priority; controlled: true; chosen(n) => { root.priority-chosen(n); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+            }
+            // SpeedLimitSelect with "Same as all uploads" (.fit-select: as wide as its longest choice)
+            if r.kind == 6: HRow { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                Select { layout-order: I18n.rtl ? -1000 : 0; width: root.upload-w; label: I18n.t("torrent.uploadLimit"); options: root.uploads; current: root.upload; controlled: true; chosen(n) => { root.upload-chosen(n); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+            }
+            if r.kind == 4: HRow { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                Select { layout-order: I18n.rtl ? -1000 : 0; width: root.limit-w; label: I18n.t("props.speedLimit"); options: root.limits; current: root.limit; controlled: true; chosen(n) => { root.limit-chosen(n); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+            }
+        }
+    }
+}
+
+export component PropsWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", root.name != "" ? root.name : I18n.t("menu.properties"));
+    icon: @image-url("icon-64.png");
+    preferred-width: 640px;
+    preferred-height: 518px;
+    min-width: 540px;
+    min-height: 434px;
+    no-frame: true;
+    background: Theme.surface;
+    // "Inter Options": Inter with its lines the CSS line height, so a wrapped text's lines are as Chromium spaces
+    // them (options.slint)
+    default-font-family: Theme.font == "Inter Variable" ? "Inter Options" : Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    // the download is no longer in the list (or not read yet): `gone` says which
+    in property <bool> missing;
+    in property <string> gone;
+    in property <string> name;
+    in property <string> state;
+    // a finished download's scan, when it is not clean: its line (tone 1 warn, 2 error, 0 neutral or active) and Scan Again
+    in property <string> scan-line;
+    in property <string> scan-sub;
+    in property <int> scan-tone;
+    in property <bool> can-rescan;
+    in property <[PropTab]> tabs;
+    in property <int> current;
+    in property <[PropRow]> rows;
+    in property <[string]> priorities;
+    in property <int> priority;
+    in property <[string]> limits;
+    in property <int> limit;
+    in property <bool> copied;
+    in property <[ExportRow]> exports;
+    // Transfer: the speed line (480 x 64 path units) and the note under it
+    in property <bool> graph;
+    in property <string> graph-path;
+    in property <bool> can-open;
+    // the section shown (PropTab.id) and a command running for it
+    in property <string> section;
+    in property <bool> busy;
+    // General's login box (LoginBox, RC2 issue 07) while the download waits for a login: what it is for (the
+    // proxy's refusal in its case, with the proxy's settings in place of the boxes), "for the whole site" (empty:
+    // no site), the site refused the login given here too; what is typed stays here until it goes to the Core
+    in property <bool> login-shown;
+    in property <bool> login-proxy;
+    in property <bool> login-busy;
+    // Cancel works but while a login is on its way to the Core (never stuck on one it took)
+    in property <bool> login-can-cancel;
+    in property <string> login-help;
+    in property <string> login-site;
+    in property <string> login-note;
+    in-out property <string> login-user;
+    in-out property <string> login-pass;
+    in-out property <bool> login-for-site;
+    // Files: Move data (running: Cancel), the download order, piece verification and Check Files Again, the files
+    in property <bool> native;
+    in property <bool> moving;
+    in property <[string]> piece-modes;
+    in property <int> piece-mode;
+    in property <bool> can-recheck;
+    in property <[TorFile]> files;
+    in property <[string]> file-prios;
+    in property <bool> files-editable;
+    in property <string> files-note;
+    in-out property <string> rename-draft;
+    // Peers: the upload limit's choices, its own limits and super seeding, the peers or why there are none
+    in property <[string]> uploads;
+    in property <int> upload;
+    in-out property <string> conns;
+    in-out property <string> slots;
+    in property <bool> finished;
+    in property <bool> super-seeding;
+    in property <[PeerLine]> peers;
+    in property <string> peers-note;
+    // some peer's rates were worked out by this window (a Core that did not report the engine's own)
+    in property <bool> peers-observed;
+    // Network (RC2 issue 10): each network of an HTTP download, and what is said when there is none
+    in property <[PeerLine]> nets;
+    in property <string> nets-note;
+    // Connections (RC2 issue 10): each request in flight of a running HTTP download, and what is said under them
+    in property <[PeerLine]> reqs;
+    in property <string> reqs-note;
+    // Trackers: the identities it has, the trackers and their notes, the list being edited
+    in property <bool> has-v1;
+    in property <bool> has-v2;
+    in property <[TrackerLine]> trackers;
+    in property <string> trackers-note;
+    in property <bool> live-note;
+    in property <bool> custom-trackers;
+    in property <bool> editing;
+    in-out property <string> draft;
+    in property <bool> can-announce;
+    // Seeding: Seed and Stop Seeding where the status allows them
+    in property <bool> can-seed;
+    in property <bool> can-stop-seeding;
+    // a question this window asks (Move data, Copy with private trackers)
+    in property <Dialog> dialog;
+    // what this window says: a command's answer, a refusal (round 98, R9: it was said in the main window only,
+    // which may be hidden in the notification area or behind this one)
+    in property <PropToast> toast;
+    callback toast-dismiss();
+    // tests: how much of a select's longest choice, or of a wrapping row's button, is cut (0: nothing), how far a
+    // row runs past the panel, and the rows' lines
+    out property <length> t-sel-cut;
+    out property <length> t-share-cut;
+    out property <length> t-share-over;
+    out property <int> t-share-lines;
+    out property <length> t-row-cut;
+    out property <length> t-row-over;
+    out property <int> t-row-lines;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback tab-chosen(int);
+    callback priority-chosen(int);
+    callback limit-chosen(int);
+    callback copy-path();
+    callback export-act(string, int);
+    callback rescan();
+    callback open();
+    callback open-folder();
+    callback upload-chosen(int);
+    callback torrent-act(string);
+    callback file-toggled(int);
+    callback file-prio(int, int);
+    callback file-rename(int);
+    callback rename-save(int);
+    callback rename-cancel();
+    callback piece-mode-chosen(int);
+    callback limits-done();
+    callback super-seeding-toggled();
+    callback dialog-answer(string);
+    callback login-submit();
+    callback login-cancel();
+    callback login-proxy-settings();
+    // .field: minmax(120px, 30%) of the panel's content
+    property <length> label-w: max(120px, (root.panel-w - 2 * Theme.page-pad - (root.scrolls ? 12px : 0)) * 0.3);
+    property <length> panel-w;
+    // .field-pair .field (stacked in the panel): minmax(80px, 40%)
+    property <length> pair-label-w: max(80px, (root.panel-w - 2 * Theme.page-pad - (root.scrolls ? 12px : 0)) * 0.4);
+    property <length> files-rest;
+
+    // @media (max-width: 600px): a 140 px sidebar
+    // set when the width changes: the window's own size hints come from what it sizes
+    property <bool> narrow;
+    changed width => { root.narrow = root.width <= 600px; }
+    init => { root.narrow = root.width <= 600px; }
+    property <int> nav-focus-req;
+    // the arrows, Home and End move between the sections (nextIndex, vertical)
+    function nav-key(k: string) -> bool {
+        let n = root.tabs.length;
+        if (n == 0) { return false; }
+        if (k == Key.DownArrow) { root.go((root.current + 1).mod(n)); return true; }
+        if (k == Key.UpArrow) { root.go((root.current + n - 1).mod(n)); return true; }
+        if (k == Key.Home) { root.go(0); return true; }
+        if (k == Key.End) { root.go(n - 1); return true; }
+        return false;
+    }
+    function go(i: int) {
+        root.tab-chosen(i);
+        root.nav-focus-req += 1;
+    }
+    // a new section: at its top, and its scrollbar decided afresh (Chromium lays it out without one first)
+    public function reset-scroll() { root.scroll = 0; root.scrolls = false; }
+    // Round 98 (R5): the window has the keyboard from the start, so Escape closes it before anything in it was
+    // clicked; and it has it back when what held it is gone (the question answered, a rename over), which
+    // otherwise left the keys going nowhere.
+    forward-focus: wfs;
+    public function focus-window() { wfs.focus(); }
+    function dialog-done(a: string) {
+        root.dialog-answer(a);
+        wfs.focus();
+    }
+
+    // the panel scrolls on its own; its scrollbar takes 12 px once the content no longer fits
+    property <length> scroll;
+    property <bool> scrolls;
+    // the panel and its content measure themselves (they are inside the download's `if`)
+    property <length> panel-h;
+    property <length> body-h;
+    property <length> range: max(0px, root.body-h - root.panel-h);
+    changed range => {
+        if (root.scroll > root.range) { root.scroll = root.range; }
+        if (!root.scrolls && root.range > 0) { root.scrolls = true; }
+        else if (root.scrolls && root.range <= 0) { root.scrolls = false; }
+    }
+
+    wfs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title; fill: Theme.bg;
+                maximized: root.is-max; inactive: root.inactive; max-hot: root.max-hot; max-down: root.max-down;
+                minimize => { root.minimize(); } toggle-maximize => { root.toggle-maximize(); } close => { root.close-request(); }
+            }
+            // .tool-body: 14 px around, its blocks 12 px apart
+            VCol {
+                vertical-stretch: 1;
+                padding: Theme.page-pad;
+                spacing: Theme.s3;
+                if root.missing: Txt { text: root.gone; color: Theme.text-2; }
+                if root.missing: Rectangle { vertical-stretch: 1; }
+                // .props-head: the 36 px tile, the heading over the name, the state at the end
+                if !root.missing: HRow {
+                    spacing: Theme.s3;
+                    Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: Theme.r2;
+                        border-width: 1px;
+                        border-color: Theme.border-strong;
+                        background: Theme.surface-elevated;
+                        Icon { source: @image-url("icons/sliders-horizontal.svg"); size: 20px; tint: Theme.accent-text; }
+                    }
+                    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 1px;
+                        Txt { text: I18n.t("progress.advancedSettings"); color: Theme.text; font-size: Theme.fs-lg; font-weight: 600; height: Theme.fs-lg * 1.25; vertical-alignment: center; accessible-role: none; }
+                        // a <bdi>: a Latin name at the left even in an Arabic window
+                        Bdi { text: root.name; font-size: Theme.fs-sm; color: Theme.text-2; overflow: elide; height: Theme.fs-sm * Theme.lh; vertical-alignment: center; }
+                    }
+                    VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                        alignment: center;
+                        Txt { text: root.state; font-size: Theme.fs-sm; color: Theme.text-2; }
+                    }
+                }
+                // .props-security: a finished download's scan that is not clean, and Scan Again
+                if !root.missing && root.scan-line != "": Rectangle {
+                    border-radius: Theme.r2;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: Theme.panel;
+                    HRow {
+                        padding: Theme.s2;
+                        pad-start: Theme.s3;
+                        pad-end: Theme.s3;
+                        spacing: Theme.s3;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            WTxt { text: root.scan-line; color: root.scan-tone == 2 ? Theme.error : root.scan-tone == 1 ? Theme.warn : Theme.text; }
+                            if root.scan-sub != "": WTxt { text: root.scan-sub; font-size: Theme.fs-sm; color: Theme.text-2; }
+                        }
+                        if root.can-rescan: VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                            alignment: center;
+                            Btn { text: I18n.t("scan.scanAgain"); small: true; clicked => { root.rescan(); } }
+                        }
+                    }
+                }
+                // .props-layout: the sidebar (186 px, 140 when narrow) and the panel, in one bordered box
+                if !root.missing: Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: Theme.r2;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: Theme.surface;
+                    clip: true;
+                    HRow {
+                        padding: 1px;
+                        spacing: 0;
+                        // .props-nav: --panel, 8 px inside, the sections 2 px apart, a line at its end
+                        Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                            width: (root.narrow ? 140px : 186px) - 1px;
+                            background: Theme.panel;
+                            accessible-role: tab-list;
+                            accessible-label: I18n.t("props.tabs");
+                            Rectangle { x: I18n.rtl ? 0 : parent.width - 1px; width: 1px; background: Theme.border; }
+                            VCol {
+                                x: I18n.rtl ? 1px : 0;
+                                width: parent.width - 1px;
+                                padding: Theme.s2;
+                                spacing: 2px;
+                                alignment: start;
+                                for x[i] in root.tabs: NavItem {
+                                    tab: x;
+                                    active: i == root.current;
+                                    narrow: root.narrow;
+                                    focus-req: root.nav-focus-req;
+                                    picked => { root.tab-chosen(i); }
+                                    key(k) => { return root.nav-key(k); }
+                                }
+                            }
+                        }
+                        // .props-panel: 10 px above, 14 px at the sides and below; the section's heading, then its rows
+                        panel := Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            accessible-role: tab-panel;
+                            changed height => { root.panel-h = self.height; }
+                            changed width => { root.panel-w = self.width; }
+                            init => { root.panel-h = self.height; root.panel-w = self.width; }
+                            accessible-label: root.current >= 0 && root.current < root.tabs.length ? root.tabs[root.current].label : "";
+                            TouchArea {
+                                scroll-event(e) => {
+                                    if (root.range <= 0) { return reject; }
+                                    root.scroll = clamp(root.scroll - e.delta-y * 100 / 60, 0, root.range);
+                                    return accept;
+                                }
+                                // tabIndex=0: the panel takes the keyboard and scrolls with it, as Chromium's does
+                                pfs := FocusScope {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    focus-on-click: false;
+                                    key-pressed(e) => {
+                                        if (root.range <= 0) { return reject; }
+                                        if (e.text == Key.DownArrow) { root.scroll = min(root.range, root.scroll + 40px); return accept; }
+                                        if (e.text == Key.UpArrow) { root.scroll = max(0px, root.scroll - 40px); return accept; }
+                                        if (e.text == Key.PageDown) { root.scroll = min(root.range, root.scroll + panel.height * 0.875); return accept; }
+                                        if (e.text == Key.PageUp) { root.scroll = max(0px, root.scroll - panel.height * 0.875); return accept; }
+                                        if (e.text == Key.End) { root.scroll = root.range; return accept; }
+                                        if (e.text == Key.Home) { root.scroll = 0; return accept; }
+                                        return reject;
+                                    }
+                                    Flickable {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        interactive: false;
+                                        content-width: self.width;
+                                        content-height: self.height;
+                                        body := VCol {
+                                            y: -root.scroll;
+                                            x: I18n.rtl && root.scrolls ? 12px : 0;
+                                            width: parent.width - (root.scrolls ? 12px : 0);
+                                            height: self.preferred-height;
+                                            changed preferred-height => { root.body-h = self.preferred-height; }
+                                            init => { root.body-h = self.preferred-height; }
+                                            pad-start: Theme.page-pad;
+                                            pad-end: Theme.page-pad;
+                                            padding-top: 10px;
+                                            padding-bottom: Theme.page-pad;
+                                            spacing: Theme.s3;
+                                            if root.current >= 0 && root.current < root.tabs.length: Txt {
+                                                text: root.tabs[root.current].label;
+                                                color: Theme.text;
+                                                font-size: Theme.fs-lg;
+                                                font-weight: 600;
+                                                height: Theme.fs-lg * Theme.lh;
+                                                vertical-alignment: center;
+                                                accessible-role: text;
+                                            }
+                                            // Files: Move data, the order, verification, the files
+                                            if root.section == "files": fhead := VerticalLayout {
+                                                spacing: Theme.s3;
+                                                changed preferred-height => { root.files-rest = self.preferred-height; }
+                                                init => { root.files-rest = self.preferred-height; }
+                                            if root.section == "files" && root.native: HRow {
+                                                spacing: Theme.s2;
+                                                align: start;
+                                                Btn { layout-order: I18n.rtl ? -1000 : 0; small: true; has-icon: true; icon: @image-url("icons/folder-input.svg"); icon-size: 16px; text: root.moving ? I18n.t("torrent.move.moving") : I18n.t("torrent.move.button"); enabled: !root.moving && !root.busy; clicked => { root.torrent-act("move"); } }
+                                                if root.moving: Btn { layout-order: I18n.rtl ? -2000 : 0; small: true; kind: 2; text: I18n.t("common.cancel"); label: I18n.t("common.cancel") + ": " + I18n.t("torrent.move.button"); clicked => { root.torrent-act("cancel-move"); } }
+                                            }
+                                            if root.section == "files" && root.native: FieldLine {
+                                                label: I18n.t("torrent.order");
+                                                help: I18n.t("torrent.orderHelp");
+                                                label-w: root.label-w;
+                                                Select { options: root.piece-modes; current: root.piece-mode; controlled: true; enabled: !root.busy; label: I18n.t("torrent.order"); chosen(n) => { root.piece-mode-chosen(n); } }
+                                            }
+                                            // .props-verify: a statement with its shield, and Check Files Again
+                                            if root.section == "files" && root.native: Rectangle {
+                                                border-radius: Theme.r2;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface-elevated;
+                                                HRow {
+                                                    padding-top: 10px;
+                                                    padding-bottom: 10px;
+                                                    pad-start: Theme.s3;
+                                                    pad-end: Theme.s3;
+                                                    spacing: Theme.s3;
+                                                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/shield-check.svg"); size: 18px; tint: Theme.ok; } }
+                                                    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                                                        horizontal-stretch: 1;
+                                                        alignment: center;
+                                                        spacing: 2px;
+                                                        WTxt { text: I18n.t("props.verify.title"); font-weight: 700; color: Theme.text; }
+                                                        Help { text: I18n.t("props.verify.help"); }
+                                                    }
+                                                    VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                                                        alignment: center;
+                                                        Btn { small: true; has-icon: true; icon: @image-url("icons/shield-check.svg"); icon-size: 16px; text: I18n.t("menu.recheck"); enabled: root.can-recheck && !root.busy; help: root.can-recheck ? "" : I18n.t("props.recheck.help"); clicked => { root.torrent-act("recheck"); } }
+                                                    }
+                                                }
+                                            }
+                                            if root.section == "files" && root.files-note != "": Help { text: root.files-note; }
+                                            }
+                                            // .list-table.files: at most 260 px, scrolled in its own box
+                                            if root.section == "files" && root.files.length > 0: Rectangle {
+                                                // flex-shrink: what the panel has left under the blocks above, at most 260 px (a line of it at least)
+                                                height: max(34px, min(min(260px, root.files.length * 63px + 1px), root.panel-h - 10px - Theme.fs-lg * Theme.lh - Theme.s3 - (root.files-rest > 0 ? root.files-rest + Theme.s3 : 0) - Theme.page-pad));
+                                                border-radius: Theme.r1;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface;
+                                                clip: true;
+                                                accessible-role: table;
+                                                accessible-label: I18n.t("torrent.files");
+                                                ListView {
+                                                    x: 1px;
+                                                    y: 1px;
+                                                    width: parent.width - 2px;
+                                                    height: parent.height - 2px;
+                                                    for f[i] in root.files: FileRowView {
+                                                        f: f;
+                                                        first: i == 0;
+                                                        native: root.native;
+                                                        editable: root.files-editable;
+                                                        busy: root.busy;
+                                                        prios: root.file-prios;
+                                                        draft <=> root.rename-draft;
+                                                        toggled => { root.file-toggled(f.index); }
+                                                        prio(n) => { root.file-prio(f.index, n); }
+                                                        rename => { root.file-rename(f.index); }
+                                                        rename-save => { root.rename-save(f.index); }
+                                                        // the box goes, and the keyboard with it: the window takes it (round 98, R7)
+                                                        rename-cancel => { root.rename-cancel(); wfs.focus(); }
+                                                    }
+                                                }
+                                            }
+                                            // LoginBox (.subform.login-box): the site refused the login this download had; a new one
+                                            // goes to the download (and, ticked, to its site) and it goes again at once
+                                            if root.section == "general" && root.login-shown: Rectangle {
+                                                border-radius: Theme.r2;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface-elevated;
+                                                accessible-role: groupbox;
+                                                accessible-label: I18n.t("props.login.title");
+                                                VCol {
+                                                    pad-start: Theme.s3;
+                                                    pad-end: Theme.s3;
+                                                    padding-top: 10px;
+                                                    padding-bottom: 10px;
+                                                    spacing: Theme.s2;
+                                                    Help { text: root.login-help; }
+                                                    if root.login-note != "": WTxt { text: root.login-note; color: Theme.error; }
+                                                    if !root.login-proxy: FieldLine {
+                                                        label: I18n.t("props.login.user");
+                                                        label-w: root.pair-label-w;
+                                                        Field { ltr: true; text <=> root.login-user; label: I18n.t("props.login.user"); enabled: !root.login-busy; accepted => { if (root.login-user != "" && !root.login-busy) { root.login-submit(); } } }
+                                                    }
+                                                    if !root.login-proxy: FieldLine {
+                                                        label: I18n.t("props.login.password");
+                                                        label-w: root.pair-label-w;
+                                                        Field { ltr: true; input-type: InputType.password; text <=> root.login-pass; label: I18n.t("props.login.password"); enabled: !root.login-busy; accepted => { if (root.login-user != "" && !root.login-busy) { root.login-submit(); } } }
+                                                    }
+                                                    if !root.login-proxy && root.login-site != "": Checkbox { text: root.login-site; checked <=> root.login-for-site; enabled: !root.login-busy; }
+                                                    HRow {
+                                                        align: start;
+                                                        spacing: Theme.s2;
+                                                        if !root.login-proxy: Btn { layout-order: I18n.rtl ? -1000 : 0; kind: 1; text: I18n.t("props.login.submit"); enabled: !root.login-busy && root.login-user != ""; pending: root.login-busy; clicked => { root.login-submit(); } }
+                                                        if !root.login-proxy: Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("common.cancel"); label: I18n.t("common.cancel") + ": " + I18n.t("props.login.title"); enabled: root.login-can-cancel; clicked => { root.login-cancel(); } }
+                                                        if root.login-proxy: Btn { layout-order: I18n.rtl ? -1000 : 0; has-icon: true; icon: @image-url("icons/sliders-horizontal.svg"); icon-size: 16px; text: I18n.t("options.proxy.title"); clicked => { root.login-proxy-settings(); } }
+                                                    }
+                                                }
+                                            }
+                                            if root.rows.length > 0: KvTable {
+                                                init => { root.t-sel-cut = self.sel-cut; }
+                                                changed sel-cut => { root.t-sel-cut = self.sel-cut; }
+                                                rows: root.rows;
+                                                priorities: root.priorities;
+                                                priority: root.priority;
+                                                limits: root.limits;
+                                                limit: root.limit;
+                                                copied: root.copied;
+                                                priority-chosen(n) => { root.priority-chosen(n); }
+                                                limit-chosen(n) => { root.limit-chosen(n); }
+                                                uploads: root.uploads;
+                                                upload: root.upload;
+                                                upload-chosen(n) => { root.upload-chosen(n); }
+                                                copy-path => { root.copy-path(); }
+                                            }
+                                            // Connections: requests are not sockets; each one in flight, in its own box (sideways when narrower)
+                                            if root.section == "connections": Help { text: I18n.t("props.requestsNote"); }
+                                            if root.section == "connections" && root.reqs.length > 0: Rectangle {
+                                                height: min(296px, 27px + root.reqs.length * 33px + 1px);
+                                                border-radius: Theme.r1;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface;
+                                                clip: true;
+                                                accessible-role: table;
+                                                accessible-label: I18n.t("progress.col.requests");
+                                                Flickable {
+                                                    x: 1px;
+                                                    y: 1px;
+                                                    width: parent.width - 2px;
+                                                    height: parent.height - 2px;
+                                                    content-width: max(916px, self.width);
+                                                    content-height: rv.preferred-height;
+                                                    content-x: I18n.rtl ? min(0px, self.width - self.content-width) : 0;
+                                                    rv := VerticalLayout {
+                                                        width: max(916px, parent.width);
+                                                        spacing: 0;
+                                                        Rectangle {
+                                                            background: Theme.panel;
+                                                            ReqCols { head: true; cells: [I18n.t("props.req.segment"), I18n.t("props.network"), I18n.t("props.req.range"), I18n.t("props.peers.received"), I18n.t("progress.speed"), I18n.t("props.protocol"), I18n.t("props.req.age"), I18n.t("props.req.idle")]; }
+                                                        }
+                                                        for x in root.reqs: Rectangle {
+                                                            height: 33px;
+                                                            Rectangle { y: 0; height: 1px; background: Theme.border; }
+                                                            ReqCols { y: 1px; cells: x.cells; tip: x.detail; }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if root.section == "connections" && root.reqs-note != "": Help { text: root.reqs-note; }
+                                            // Network: each network the download was given, in its own box (sideways when narrower)
+                                            if root.section == "network" && root.nets-note != "": Help { text: root.nets-note; }
+                                            if root.section == "network" && root.nets.length > 0: Rectangle {
+                                                height: min(260px, 27px + root.nets.length * 33px + 1px);
+                                                border-radius: Theme.r1;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface;
+                                                clip: true;
+                                                accessible-role: table;
+                                                accessible-label: I18n.t("props.tab.network");
+                                                Flickable {
+                                                    x: 1px;
+                                                    y: 1px;
+                                                    width: parent.width - 2px;
+                                                    height: parent.height - 2px;
+                                                    content-width: max(936px, self.width);
+                                                    content-height: nv.preferred-height;
+                                                    content-x: I18n.rtl ? min(0px, self.width - self.content-width) : 0;
+                                                    nv := VerticalLayout {
+                                                        width: max(936px, parent.width);
+                                                        spacing: 0;
+                                                        Rectangle {
+                                                            background: Theme.panel;
+                                                            NetCols { head: true; cells: [I18n.t("props.network"), I18n.t("netx.col.type"), I18n.t("netx.col.state"), I18n.t("props.throughput"), I18n.t("progress.col.share"), I18n.t("progress.col.requests"), I18n.t("props.transferred"), I18n.t("props.link.errors"), I18n.t("props.link.failovers")]; }
+                                                        }
+                                                        for x in root.nets: Rectangle {
+                                                            height: 33px;
+                                                            Rectangle { y: 0; height: 1px; background: Theme.border; }
+                                                            NetCols { y: 1px; cells: x.cells; tip: x.detail; }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            // Peers: its own connection limit and upload slots (saved when the box is left), super seeding
+                                            if root.section == "peers" && root.native: FieldLine {
+                                                label: I18n.t("torrent.limits.connections");
+                                                help: I18n.t("torrent.limits.connectionsHelp");
+                                                label-w: root.pair-label-w;
+                                                HRow { Field { layout-order: I18n.rtl ? -1000 : 0; width: 110px; ltr: true; text <=> root.conns; placeholder: I18n.t("torrent.limits.shared"); label: I18n.t("torrent.limits.connections"); input-type: InputType.number; accepted => { root.limits-done(); } changed has-focus => { if (!self.has-focus) { root.limits-done(); } } } Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; } }
+                                            }
+                                            if root.section == "peers" && root.native: FieldLine {
+                                                label: I18n.t("torrent.limits.slots");
+                                                help: I18n.t("torrent.limits.slotsHelp");
+                                                label-w: root.pair-label-w;
+                                                HRow { Field { layout-order: I18n.rtl ? -1000 : 0; width: 110px; ltr: true; text <=> root.slots; placeholder: I18n.t("torrent.limits.shared"); label: I18n.t("torrent.limits.slots"); input-type: InputType.number; accepted => { root.limits-done(); } changed has-focus => { if (!self.has-focus) { root.limits-done(); } } } Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; } }
+                                            }
+                                            // .check-row: the box, the words and their help under them
+                                            if root.section == "peers" && root.native && root.finished: HRow {
+                                                padding-top: 2px;
+                                                padding-bottom: 2px;
+                                                spacing: Theme.s2;
+                                                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: start; padding-top: 3px; Tick { checked: root.super-seeding; label: I18n.t("torrent.superSeeding"); toggled => { root.super-seeding-toggled(); } } }
+                                                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                                                    horizontal-stretch: 1;
+                                                    WTxt { text: I18n.t("torrent.superSeeding"); color: Theme.text; }
+                                                    WTxt { text: I18n.t("torrent.superSeedingHelp"); font-size: Theme.fs-sm; color: Theme.text-3; }
+                                                }
+                                            }
+                                            if root.section == "peers" && root.peers-note != "": Help { text: root.peers-note; }
+                                            // the peers, in their own box (sideways when narrower than the columns)
+                                            if root.section == "peers" && root.peers.length > 0: Rectangle {
+                                                height: min(260px, 27px + root.peers.length * 33px + 1px);
+                                                border-radius: Theme.r1;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.surface;
+                                                clip: true;
+                                                accessible-role: table;
+                                                accessible-label: I18n.t("props.tab.peers");
+                                                Flickable {
+                                                    x: 1px;
+                                                    y: 1px;
+                                                    width: parent.width - 2px;
+                                                    height: parent.height - 2px;
+                                                    content-width: max(766px, self.width);
+                                                    content-height: pv.preferred-height;
+                                                    content-x: I18n.rtl ? min(0px, self.width - self.content-width) : 0;
+                                                    pv := VerticalLayout {
+                                                        width: max(766px, parent.width);
+                                                        spacing: 0;
+                                                        Rectangle {
+                                                            background: Theme.panel;
+                                                            PeerCols { head: true; cells: [I18n.t("props.peers.address"), I18n.t("props.peers.client"), I18n.t("props.peers.connection"), I18n.t("props.peers.has"), I18n.t("props.peers.down"), I18n.t("props.peers.up"), I18n.t("props.peers.received"), I18n.t("props.peers.sent")]; }
+                                                        }
+                                                        for x in root.peers: Rectangle {
+                                                            height: 33px;
+                                                            Rectangle { y: 0; height: 1px; background: Theme.border; }
+                                                            PeerCols { y: 1px; cells: x.cells; tip: x.detail; }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if root.section == "peers" && root.peers.length > 0 && root.peers-observed: Help { text: I18n.t("props.peers.observed"); }
+                                            // Trackers: share it, its trackers and how they answer, the list being edited
+                                            if root.section == "trackers" && root.native: VerticalLayout {
+                                                spacing: Theme.s2;
+                                                accessible-role: groupbox;
+                                                accessible-label: I18n.t("torrent.share.title");
+                                                // .section-actions.wrap (round 98, R11): the buttons wrap, none is cut
+                                                property <length> cut: fs1.cut + fs2.cut;
+                                                property <length> over: fs1.over + fs2.over;
+                                                property <int> lines: fs1.lines + fs2.lines;
+                                                init => { root.t-share-cut = self.cut; root.t-share-over = self.over; root.t-share-lines = self.lines; }
+                                                changed cut => { root.t-share-cut = self.cut; }
+                                                changed over => { root.t-share-over = self.over; }
+                                                changed lines => { root.t-share-lines = self.lines; }
+                                                fs1 := BtnFlow {
+                                                    at-end: true;
+                                                    a: I18n.t("torrent.share.copyMagnet"); a-has-icon: true; a-icon: @image-url("icons/copy.svg"); a-enabled: !root.busy;
+                                                    b: I18n.t("torrent.share.copyWithSecrets"); b-kind: 2; b-enabled: !root.busy;
+                                                    act(i) => { root.torrent-act(i == 0 ? "copy-link" : "copy-secrets"); }
+                                                }
+                                                fs2 := BtnFlow {
+                                                    at-end: true;
+                                                    a: I18n.t("torrent.share.copyV1"); a-on: root.has-v1; a-kind: 2; a-enabled: !root.busy;
+                                                    b: I18n.t("torrent.share.copyV2"); b-on: root.has-v2; b-kind: 2; b-enabled: !root.busy;
+                                                    c: I18n.t("torrent.share.export"); c-has-icon: true; c-icon: @image-url("icons/file-output.svg"); c-enabled: !root.busy;
+                                                    act(i) => { root.torrent-act(i == 0 ? "copy-v1" : i == 1 ? "copy-v2" : "export"); }
+                                                }
+                                            }
+                                            if root.section == "trackers" && root.trackers.length > 0: Help { text: I18n.t("torrent.trackersNamed"); }
+                                            // .tracker-list: 16 px in, 12 px, --text-2
+                                            if root.section == "trackers" && root.trackers.length > 0: VCol {
+                                                // margin-top: 12px, over the panel's own gap
+                                                padding-top: Theme.s3;
+                                                pad-start: 16px;
+                                                spacing: 0;
+                                                for x in root.trackers: VerticalLayout {
+                                                    padding-top: 2px;
+                                                    padding-bottom: 2px;
+                                                    HRow {
+                                                        spacing: 4px;
+                                                        Text { layout-order: I18n.rtl ? -1000 : 0; text: x.url; font-size: Theme.fs-sm; color: Theme.text-2; overflow: elide; horizontal-stretch: 0; max-width: 300px; }
+                                                        if x.answer != "": Text { layout-order: I18n.rtl ? -2000 : 0; text: x.answer; font-size: Theme.fs-sm * 10.8333 / 13; color: Theme.text-2; overflow: elide; vertical-alignment: center; horizontal-alignment: I18n.align-start; horizontal-stretch: 1; }
+                                                        if x.answer == "": Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+                                                    }
+                                                }
+                                            }
+                                            if root.section == "trackers" && root.trackers-note != "": Help { text: root.trackers-note; }
+                                            if root.section == "trackers" && root.live-note: Help { text: I18n.t("torrent.tracker.live"); }
+                                            if root.section == "trackers" && root.native && root.custom-trackers && !root.editing: Help { text: I18n.t("torrent.trackers.custom"); }
+                                            if root.section == "trackers" && root.native && root.editing: FieldLine {
+                                                label: I18n.t("torrent.trackers.editLabel");
+                                                help: I18n.t("torrent.trackers.editHelp");
+                                                label-w: root.label-w;
+                                                TrkArea { text <=> root.draft; enabled: !root.busy; label: I18n.t("torrent.trackers.editLabel"); }
+                                            }
+                                            // Edit trackers, Use the torrent's own, Announce now: they wrap (round 98, R11)
+                                            if root.section == "trackers" && root.native && !root.editing: BtnFlow {
+                                                at-end: true;
+                                                a: I18n.t("torrent.trackers.edit"); a-enabled: !root.busy;
+                                                b: I18n.t("torrent.trackers.useOwn"); b-on: root.custom-trackers; b-enabled: !root.busy;
+                                                c: I18n.t("torrent.trackers.announce"); c-on: root.can-announce; c-enabled: !root.busy;
+                                                act(i) => { root.torrent-act(i == 0 ? "edit" : i == 1 ? "use-own" : "announce"); }
+                                                init => { root.t-row-cut = self.cut; root.t-row-over = self.over; root.t-row-lines = self.lines; }
+                                                changed cut => { root.t-row-cut = self.cut; }
+                                                changed over => { root.t-row-over = self.over; }
+                                                changed lines => { root.t-row-lines = self.lines; }
+                                            }
+                                            if root.section == "trackers" && root.native && root.editing: BtnFlow {
+                                                at-end: true;
+                                                a: I18n.t("common.save"); a-kind: 1; a-enabled: !root.busy;
+                                                b: I18n.t("common.cancel"); b-enabled: !root.busy;
+                                                act(i) => { root.torrent-act(i == 0 ? "save" : "cancel-edit"); }
+                                            }
+                                            // Seeding: Seed, Stop Seeding, and where its rule is changed
+                                            if root.section == "seeding": BtnFlow {
+                                                small: false;
+                                                a: I18n.t("menu.seed"); a-on: root.can-seed; a-has-icon: true; a-icon: @image-url("icons/arrow-up.svg"); a-enabled: !root.busy;
+                                                b: I18n.t("menu.stopSeeding"); b-on: root.can-stop-seeding; b-has-icon: true; b-icon: @image-url("icons/square.svg"); b-enabled: !root.busy;
+                                                c: I18n.t("props.seed.change"); c-kind: 2;
+                                                act(i) => { root.torrent-act(i == 0 ? "seed" : i == 1 ? "stop-seeding" : "seed-rule"); }
+                                                init => { root.t-row-cut = self.cut; root.t-row-over = self.over; root.t-row-lines = self.lines; }
+                                                changed cut => { root.t-row-cut = self.cut; }
+                                                changed over => { root.t-row-over = self.over; }
+                                                changed lines => { root.t-row-lines = self.lines; }
+                                            }
+                                            // .graph-box: the line over --input, 64 px, and the note under it
+                                            if root.graph: VerticalLayout {
+                                                spacing: Theme.s1;
+                                                Rectangle {
+                                                    height: 64px;
+                                                    border-radius: Theme.r1;
+                                                    border-width: 1px;
+                                                    border-color: Theme.border;
+                                                    background: Theme.input;
+                                                    clip: true;
+                                                    if root.graph-path != "": Path {
+                                                        width: parent.width;
+                                                        height: parent.height;
+                                                        viewbox-width: 480;
+                                                        viewbox-height: 64;
+                                                        commands: root.graph-path;
+                                                        stroke: Theme.bar-active;
+                                                        stroke-width: 1.5px;
+                                                    }
+                                                }
+                                                // <small>: 13 px x 5/6
+                                                WTxt { text: I18n.t("props.graphNote"); font-size: Theme.fs * 10.8333 / 13; color: Theme.text-2; }
+                                            }
+                                            // Exports: each one's state, and Sign In Again, Cancel, Retry
+                                            if root.exports.length > 0: Rectangle {
+                                                border-radius: Theme.r2;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                background: Theme.panel;
+                                                accessible-role: groupbox;
+                                                accessible-label: I18n.t("props.exports");
+                                                VCol {
+                                                    padding: Theme.s3;
+                                                    spacing: Theme.s2;
+                                                    Txt { text: I18n.t("props.exports"); color: Theme.text; font-weight: 600; }
+                                                    for e in root.exports: Rectangle {
+                                                        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+                                                        HRow {
+                                                            padding-top: 4px;
+                                                            padding-bottom: 5px;
+                                                            spacing: Theme.s2;
+                                                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                                                                horizontal-stretch: 1;
+                                                                alignment: center;
+                                                                WTxt { text: e.label; color: Theme.text; }
+                                                                WTxt { text: e.state; color: e.tone == 1 ? Theme.ok : e.tone == 2 ? Theme.warn : Theme.text-2; }
+                                                                if e.notes != "": WTxt { text: e.notes; color: Theme.text-2; }
+                                                                if e.error != "": WTxt { text: e.error; color: Theme.text-2; accessible-description: e.detail; }
+                                                            }
+                                                            if e.reconnect: VerticalLayout { layout-order: I18n.rtl ? -2000 : 0; alignment: center;
+                                                                Btn { text: I18n.t("cloud.reconnect"); label: I18n.t("cloud.reconnect") + ": " + e.label; small: true; clicked => { root.export-act("reconnect", e.seq); } }
+                                                            }
+                                                            if e.cancel: VerticalLayout { layout-order: I18n.rtl ? -3000 : 0; alignment: center;
+                                                                Btn { text: I18n.t("common.cancel"); label: I18n.t("common.cancel") + ": " + e.label; small: true; clicked => { root.export-act("cancel", e.seq); } }
+                                                            }
+                                                            if e.retry: VerticalLayout { layout-order: I18n.rtl ? -4000 : 0; alignment: center;
+                                                                Btn { text: I18n.t("export.retry"); label: I18n.t("export.retry") + ": " + e.label; small: true; clicked => { root.export-act("retry", e.seq); } }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.scrolls: WebScrollBar {
+                                x: I18n.rtl ? 0 : parent.width - 12px;
+                                height: parent.height;
+                                view-h: panel.height;
+                                content-h: body.preferred-height;
+                                scroll <=> root.scroll;
+                            }
+                        }
+                    }
+                }
+            }
+            // .tool-buttons: Open, Open Folder, then Close at the end
+            ButtonBar {
+                height: 49px;
+                if !root.missing: Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("menu.open"); has-icon: true; icon: @image-url("icons/play-filled.svg"); icon-size: 16px; enabled: root.can-open; clicked => { root.open(); } }
+                if !root.missing: Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("menu.openFolder"); has-icon: true; icon: @image-url("icons/folder-open.svg"); icon-size: 16px; clicked => { root.open-folder(); } }
+                Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                Btn { layout-order: I18n.rtl ? -4000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+            }
+        }
+    }
+    // .toasts: what this window says, above its buttons, at the end (round 98, R9)
+    if root.toast.shown: Rectangle {
+        x: I18n.rtl ? Theme.s3 : root.width - self.width - Theme.s3;
+        y: root.height - 49px - Theme.s3 - self.height;
+        width: min(min(440px, root.width - 2 * Theme.s3), tl.preferred-width);
+        height: tl.preferred-height;
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: Theme.shadow;
+        border-width: 1px;
+        border-color: Theme.border;
+        accessible-role: AccessibleRole.banner;
+        accessible-label: root.toast.text;
+        accessible-description: root.toast.detail;
+        TouchArea { }
+        tl := HRow {
+            padding: Theme.s2;
+            pad-start: Theme.s3;
+            spacing: Theme.s2;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                alignment: center;
+                Icon {
+                    source: root.toast.kind == 0 ? @image-url("icons/check-circle-2.svg") : root.toast.kind == 2 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                    size: 16px;
+                    tint: root.toast.kind == 0 ? Theme.ok : root.toast.kind == 2 ? Theme.warn : Theme.info;
+                }
+            }
+            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                alignment: center;
+                Txt { text: root.toast.text; font-size: Theme.fs-sm; vertical-alignment: center; overflow: elide; color: Theme.text; accessible-role: none; }
+                // a path: left to right in every language
+                if root.toast.detail != "": Text { text: root.toast.detail; font-size: Theme.fs-sm; horizontal-alignment: left; vertical-alignment: center; overflow: elide; color: Theme.text-2; accessible-role: none; }
+            }
+            Btn { layout-order: I18n.rtl ? -3000 : 0; small: true; kind: 2; text: root.toast.dismiss; clicked => { root.toast-dismiss(); } }
+        }
+    }
+    if root.dialog.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { }
+        // Round 98 (R1): the question has the keyboard while it shows (BrowserPrompts.tsx, as the main window's):
+        // its Cancel first, Escape cancels it, and Tab stays between its two buttons. Its Cancel asked for the
+        // keyboard with `focus-req: 1`, which was its first value, so the handler never ran: the keys went on to
+        // whatever had the keyboard behind it (Escape closed the whole window).
+        dfs := FocusScope {
+            // a question with no Cancel takes the keyboard itself
+            init => { if (root.dialog.cancel == "") { self.focus(); } }
+            property <int> to-cancel;
+            capture-key-pressed(e) => {
+                if (e.text == Key.Tab || e.text == Key.Backtab) {
+                    if (okb.has-focus && root.dialog.cancel != "") { self.to-cancel += 1; } else { okb.focus(); }
+                    return accept;
+                }
+                return reject;
+            }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.dialog-done("cancel"); return accept; }
+                return reject;
+            }
+            Rectangle {
+                width: min(460px, root.width - 32px);
+                height: dl.preferred-height;
+                border-radius: Theme.r2;
+                background: Theme.raised;
+                drop-shadow-blur: 64px;
+                drop-shadow-offset-y: 24px;
+                drop-shadow-color: Theme.shadow;
+                border-width: 1px;
+                border-color: Theme.border;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: root.dialog.title;
+                dl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: Theme.s2;
+                    HRow {
+                        spacing: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon {
+                                source: root.dialog.kind == 0 ? @image-url("icons/info.svg") : @image-url("icons/alert-triangle.svg");
+                                size: 18px;
+                                tint: root.dialog.kind == 0 ? Theme.info : root.dialog.kind == 1 ? Theme.warn : Theme.error;
+                            }
+                        }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.dialog.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    if root.dialog.body != "": Txt { text: root.dialog.body; color: Theme.text-2; wrap: word-wrap; }
+                    if root.dialog.detail != "": Rectangle {
+                        border-radius: Theme.r1; background: Theme.input; border-width: 1px; border-color: Theme.border;
+                        height: dd.preferred-height + 2 * Theme.s2;
+                        dd := Txt { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: root.dialog.detail; font-family: Theme.mono; font-size: Theme.fs-sm; wrap: word-wrap; color: Theme.text; }
+                    }
+                    HRow {
+                        padding-top: Theme.s3 - Theme.s2;
+                        spacing: Theme.s2;
+                        align: end;
+                        if root.dialog.cancel != "": Btn { layout-order: I18n.rtl ? -2000 : 0; text: root.dialog.cancel; init => { self.focus(); } focus-req: dfs.to-cancel; clicked => { root.dialog-done("cancel"); } }
+                        okb := Btn { layout-order: I18n.rtl ? -3000 : 0; text: root.dialog.ok; kind: root.dialog.ok-kind; clicked => { root.dialog-done("ok"); } }
+                    }
+                }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

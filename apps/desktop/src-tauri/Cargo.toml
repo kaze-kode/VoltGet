@@ -1,0 +1,125 @@
+# Deliberately its own cargo project, not a member of the root workspace: the
+# Core must keep building and testing with no Tauri dependency anywhere in its
+# graph. The empty [workspace] table is what keeps cargo from adopting it.
+[workspace]
+
+[package]
+name = "voltget-desktop"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.82"
+license = "AGPL-3.0-only"
+description = "VoltGet desktop shell. Owns windows and IPC; owns no download logic."
+
+# Deliberately its own cargo project rather than a member of the voltget-core
+# workspace. The Core must keep building and testing with no Tauri dependency
+# anywhere in its graph, and keeping the shell outside makes that structural
+# rather than a rule someone has to remember.
+
+# VoltGet.exe's VERSIONINFO comes from tauri-build (product name, publisher,
+# copyright and version from tauri.conf.json and this crate); these complete it.
+# The CLI and the host get the same fields from voltget-versioninfo.
+[package.metadata.tauri-winres]
+InternalName = "VoltGet"
+OriginalFilename = "VoltGet.exe"
+
+[lib]
+name = "voltget_desktop"
+path = "src/lib.rs"
+
+# The installed executable. Tauri names the bundled binary after this (and
+# tauri.conf.json's mainBinaryName, which must agree), so this is the name the
+# native messaging host looks for and the Start Menu shortcut points at.
+[[bin]]
+name = "VoltGet"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# QA builds only: trust the certificate in the file named by
+# VOLTGET_DEV_TRUST_DER (a local HTTPS test server's). Refused outside a
+# debug build (src/lib.rs); `tauri build` never enables it.
+qa-trust-roots = ["voltget-app-api/qa-trust-roots"]
+
+[dependencies]
+# The ONLY VoltGet engine dependency. The shell has no access to voltget-core, so it
+# cannot reach the scheduler, the ledger, the transport or the resume store
+# even by accident.
+voltget-app-api = { path = "../../../crates/voltget-app-api" }
+# Optional media helpers: approved-build resolution and confined execution.
+voltget-helpers = { path = "../../../crates/voltget-helpers" }
+# Browser integration. Both sit on voltget-app-api or below it and link no
+# engine internals: the bridge is another client of the same boundary.
+voltget-browser = { path = "../../../crates/voltget-browser" }
+voltget-browser-bridge = { path = "../../../crates/voltget-browser-bridge" }
+# Watching the clipboard for links. Depends on nothing of VoltGet's own
+# except the shared path rules, and knows nothing about downloading.
+voltget-clipboard = { path = "../../../crates/voltget-clipboard" }
+
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# A toast's arguments carry the notice id, percent-encoded.
+urlencoding = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# The system folder and file pickers, owned by the asking window.
+rfd = { version = "0.16", default-features = false }
+# Open a finished file / show it in Explorer. Used from Rust only: the plugin
+# is not registered, so the webview gets no opener permission.
+tauri-plugin-opener = "2"
+# One VoltGet per user: a second launch focuses the first.
+tauri-plugin-single-instance = "2"
+# The updater's release address, from the build configuration.
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+# Win32_UI_Shell is `SHQueryUserNotificationState` (whether now is a good
+# moment to show a desktop notice) and About's Tell a Friend: the mail app
+# Windows has for `mailto:` (`AssocQueryStringW`, `ShellExecuteW`; see
+# `invite`). Power, Shutdown, Threading and
+# Security are the "when everything has finished" actions, keep-awake and the
+# schedule's wake timer (see `automation`). Graphics_Dwm is the Progress
+# every window's own frame: rounded corners and no system edge (see `windows`).
+# Graphics_Gdi, System_LibraryLoader and UI_Input_KeyboardAndMouse are
+# VoltGet's title bar as Windows sees it: its Snap Layouts hit window
+# and its system menu (see `caption`).
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_System_LibraryLoader", "Win32_UI_Accessibility", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Shutdown", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Windows toast notifications (src/toast.rs), through WinRT. The same
+# version voltget-core already links, so nothing new is compiled twice.
+windows = { version = "0.61", default-features = false, features = ["UI_Notifications", "Data_Xml_Dom", "Foundation", "Foundation_Collections", "Win32_System_WinRT"] }
+
+[dev-dependencies]
+# Tauri's mock runtime, so the IPC surface can be driven without a window.
+tauri = { version = "2", features = ["test"] }
+# Test-only. Constructing InterfaceSource::Fixed needs NetInterface, which is
+# already part of voltget-app-api's public signature; production uses
+# InterfaceSource::System and never touches this.
+voltget-core = { path = "../../../crates/voltget-core" }
+# The version information the CLI and the host carry, held to tauri.conf.json.
+voltget-versioninfo = { path = "../../../crates/voltget-versioninfo" }
+voltget-testserver = { path = "../../../crates/voltget-testserver" }
+# Test-only: a finished download without a transfer, and a scripted malware
+# scanner, for the Open gate over IPC. Never in the app.
+voltget-app-api = { path = "../../../crates/voltget-app-api", features = ["test-support"] }
+voltget-scan = { path = "../../../crates/voltget-scan", features = ["test-support"] }
+# Test-only: the in-memory WebDAV fake, for the Cloud File Explorer over IPC.
+voltget-cloud = { path = "../../../crates/voltget-cloud", features = ["test-support"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time"] }
+sha2 = "0.10"
+hex = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# The per-block checksums (ENG-062) run on every write and over the whole file
+# before it is published: hashed at full speed in test and debug builds too,
+# so their timings are the engine's, not an unoptimised hash's.
+[profile.dev.package.crc32fast]
+opt-level = 3

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: one video, subtitles as a WebVTT file (en), fMP4 stpp segments
+     (de), a TTML file (fr-CA), and two text sets that cannot be used (no
+     bandwidth; a local-file URL). The unusable ones are left out; the
+     video still plans. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4"><Representation id="v" bandwidth="1000000" height="720"><BaseURL>v.mp4</BaseURL></Representation></AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="text/vtt" lang="en"><Representation id="t-en" bandwidth="200"><BaseURL>subs/en.vtt</BaseURL></Representation></AdaptationSet>
+    <AdaptationSet mimeType="application/mp4" codecs="stpp.ttml.im1t" lang="de">
+      <SegmentTemplate timescale="1000" duration="4000" initialization="subs/de/init.mp4" media="subs/de/$Number$.m4s"/>
+      <Representation id="t-de" bandwidth="300"/>
+    </AdaptationSet>
+    <AdaptationSet mimeType="application/ttml+xml" lang="fr-CA"><Representation id="t-fr" bandwidth="250"><BaseURL>subs/fr.ttml</BaseURL></Representation></AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="text/vtt" lang="it"><Representation id="t-it"><BaseURL>subs/it.vtt</BaseURL></Representation></AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="text/vtt" lang="es"><Representation id="t-es" bandwidth="1"><BaseURL>file:///C:/subs/es.vtt</BaseURL></Representation></AdaptationSet>
+  </Period>
+</MPD>

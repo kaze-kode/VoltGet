@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!-- Hostile: a negative presentation duration. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="-PT10S">
+  <Period><AdaptationSet mimeType="video/mp4"><Representation id="v" bandwidth="1"><BaseURL>v.mp4</BaseURL></Representation></AdaptationSet></Period>
+</MPD>

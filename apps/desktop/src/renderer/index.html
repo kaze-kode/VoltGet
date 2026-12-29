@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>VoltGet — Full speed. Zero friction.</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- No remote script or style source is permitted; connect-src allows
+         only Tauri's IPC origin. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost"
+    />
+    <!-- The window's colour before the stylesheet arrives, in the theme the
+         shell opened it in (it sets the web view's colour scheme): no white
+         frame in dark mode. tokens.css: --bg. -->
+    <style>
+      html { background: #f5f8fe; color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) { html { background: #070d10; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

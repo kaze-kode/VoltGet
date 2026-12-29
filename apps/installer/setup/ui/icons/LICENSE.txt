@@ -1,0 +1,5 @@
+Icons from Lucide (lucide-react 0.468.0, the version apps/desktop ships), ISC licence:
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
+All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+Generated as SVG from lucide-react's icon nodes; the full licence text is in THIRD-PARTY-NOTICES.txt.
+torrent-exchange.svg is VoltGet's own glyph (apps/desktop/src/renderer/src/ui/icons.tsx).

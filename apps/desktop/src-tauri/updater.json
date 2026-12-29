@@ -1,0 +1,6 @@
+{
+  "comment": "Where VoltGet looks for updates, and the PUBLIC key a release must be signed with. Public values only: the private signing key never goes here, in the repository or in CI configuration. While pubkey is empty this build never looks for updates and says so. docs/UPDATER.md says how the release owner makes the key; a test build sets VOLTGET_UPDATER_GITHUB, VOLTGET_UPDATER_SITE and VOLTGET_UPDATER_PUBKEY at build time instead.",
+  "github": "Kaze-Kode/VoltGet",
+  "site": "https://voltget.kazekode.com",
+  "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZGRDI1RTc5MEZFNUNFOEMKUldTTXp1VVBlVjdTL3ljclZMeG9RNlorNnJ0cW4zbUliR3JzT0g4NlE0eTNQNE5lRjg5ajVHMXoK"
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Resolver corpus. Class: structured data, JSON-LD Dataset with several
+     distributions. The one whose name is the download's file is taken; the
+     other format is a rival it outscores by its name. Expected:
+     landing_page, high (report-2026.zip, not report-2026.csv). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Annual report 2026</title>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Dataset", "name": "Annual report 2026",
+ "distribution": [
+   {"@type": "DataDownload", "name": "report-2026.csv", "encodingFormat": "text/csv", "contentUrl": "/files/Ab12cd34/report-2026.csv"},
+   {"@type": "DataDownload", "name": "report-2026.zip", "encodingFormat": "application/zip", "contentUrl": "/files/Ab12cd34/report-2026.zip"}
+ ]}
+</script>
+</head>
+<body><h1>Annual report 2026</h1></body>
+</html>

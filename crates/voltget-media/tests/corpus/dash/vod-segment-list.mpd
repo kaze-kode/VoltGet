@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: SegmentList with media ranges inside one file. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT12S">
+  <Period>
+    <AdaptationSet mimeType="video/mp4">
+      <Representation id="v" bandwidth="900000" width="640" height="360">
+        <BaseURL>all.mp4</BaseURL>
+        <SegmentList timescale="1000" duration="4000">
+          <Initialization range="0-899"/>
+          <SegmentURL mediaRange="900-50899"/>
+          <SegmentURL mediaRange="50900-99999"/>
+          <SegmentURL mediaRange="100000-140000"/>
+        </SegmentList>
+      </Representation>
+    </AdaptationSet>
+  </Period>
+</MPD>

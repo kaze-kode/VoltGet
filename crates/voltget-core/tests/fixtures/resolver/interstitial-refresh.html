@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Resolver corpus. Class: interstitial page. The page sends the browser on
+     with a meta refresh to a link that names nothing of the file (no name,
+     no identifier); an advert dressed as the download sits beside it.
+     Expected: landing_page, high (the page navigating, as a redirect does). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Your download is starting</title>
+<meta http-equiv="refresh" content="3; url=/go/7">
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body>
+<p>Your download will start in 3 seconds. If it does not, <span>wait a moment</span>.</p>
+<a class="download-button huge" href="/promo/Setup.exe">Download Now</a>
+<a href="/help">Help</a> <a href="/pricing">Premium</a>
+</body>
+</html>

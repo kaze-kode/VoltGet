@@ -1,0 +1,58 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: VoltGet
+Upstream-Contact: KazeKode
+Comment: The VoltGet programs are free software under the GNU Affero General
+ Public License, version 3 only. Every third-party component built into them, with its licence text, is listed in /usr/share/doc/voltget/THIRD-PARTY-NOTICES.txt.
+ The media helpers under /usr/lib/voltget/media are other projects' builds,
+ shipped unchanged: their licences (LGPL-3.0-or-later for FFmpeg,
+ GPL-3.0-or-later for the yt-dlp executable, MIT for QuickJS-NG), where their
+ corresponding source is, and their SHA-256 are in
+ /usr/lib/voltget/media/NOTICE.txt and /usr/lib/voltget/media/LICENSES/.
+
+Files: *
+Copyright: 2026 KazeKode
+License: AGPL-3.0-only
+
+Files: usr/lib/voltget/media/ffmpeg/*
+Copyright: the FFmpeg developers
+License: LGPL-3.0-or-later
+
+Files: usr/lib/voltget/media/yt-dlp/*
+Copyright: the yt-dlp contributors
+License: GPL-3.0-or-later
+
+Files: usr/lib/voltget/media/quickjs/*
+Copyright: the QuickJS-NG authors; Fabrice Bellard and Charlie Gordon
+License: MIT
+
+License: AGPL-3.0-only
+ The full text is the first one in /usr/share/doc/voltget/THIRD-PARTY-NOTICES.txt
+ (in the folder version: THIRD-PARTY-NOTICES.txt). The source code is at
+ https://github.com/Kaze-Kode/VoltGet
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: LGPL-3.0-or-later
+ The full text is in /usr/lib/voltget/media/LICENSES/LGPL-3.0.txt
+ (and /usr/share/common-licenses/LGPL-3 on Debian systems).
+
+License: GPL-3.0-or-later
+ The full text is in /usr/lib/voltget/media/LICENSES/GPL-3.0.txt
+ (and /usr/share/common-licenses/GPL-3 on Debian systems).

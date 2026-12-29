@@ -1,0 +1,76 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/voltget-core",
+    "crates/voltget-app-api",
+    "crates/voltget-cli",
+    "crates/voltget-testserver",
+    "crates/voltget-browser",
+    "crates/voltget-nm-host",
+    "crates/voltget-browser-bridge",
+    "crates/voltget-media",
+    "crates/voltget-helpers",
+    "crates/voltget-torrent",
+    "crates/voltget-torrent-lt",
+    "crates/voltget-debrid",
+    "crates/voltget-archive",
+    "crates/voltget-clipboard",
+    "crates/voltget-scan",
+    "crates/voltget-update",
+    "crates/voltget-local-api",
+    "crates/voltget-versioninfo",
+    "crates/voltget-cloud",
+    "crates/voltget-android",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "fs", "sync", "time", "macros", "io-util", "signal"] }
+hyper = { version = "1", features = ["client", "server", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["client", "client-legacy", "server", "http1", "http2", "tokio"] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-native-certs = "0.8"
+rustls-pki-types = "1"
+# HTTP/3 (MP3 Phase D): QUIC on the same rustls and ring as TCP; no default features.
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+h3 = "0.0.8"
+h3-quinn = "0.0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+sha2 = "0.10"
+hex = "0.4"
+httpdate = "1"
+rand = "0.8"
+urlencoding = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The per-block checksums (ENG-062) run on every write and over the whole file
+# before it is published: hashed at full speed in test and debug builds too,
+# so their timings are the engine's, not an unoptimised hash's.
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+# Every helper launch hashes the helper and its DLLs (about 150 MB for FFmpeg)
+# through the lock that keeps them unchanged while they run (voltget-helpers
+# process.rs): at full speed in test and debug builds too, so a media timing
+# measured there is not an unoptimised SHA-256 (round 93: 17 s of a 3 MB mux).
+[profile.dev.package.sha2]
+opt-level = 3

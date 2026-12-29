@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">Торенти не використовують цей проксі: передавати їх може лише проксі SOCKS5, тож трафік торентів іде напряму.</string>
+    <string name="proxy_torrents_through">Торенти теж ідуть через цей проксі: з’єднання з пірами та HTTP(S)-трекери. DHT, локальний пошук і UDP-трекери вимкнено, а VoltGet не приймає вхідних пірів.</string>
+    <string name="error_network">Завантаження перервано через помилку мережі.</string>
+    <string name="error_rejected">Сервер відхилив запит.</string>
+    <string name="error_auth_required">Сервер вимагає виконати вхід, або термін дії входу минув.</string>
+    <string name="error_resource_changed">Файл на сервері змінився під час завантаження.</string>
+    <string name="error_storage">Не вдалося зберегти файл — перевірте вільне місце та дозволи папки.</string>
+    <string name="error_integrity">Файл не пройшов перевірку цілісності.</string>
+    <string name="error_no_interface">Немає доступного мережевого підключення.</string>
+    <string name="error_invalid_request">Неприпустиме посилання.</string>
+    <string name="error_unsupported">Цей тип завантаження не підтримується.</string>
+    <string name="error_internal">Сталася неочікувана помилка.</string>
+    <string name="media_live">Наживо</string>
+    <string name="error_http_forbidden">Сервер відмовив у доступі до цього файлу.</string>
+    <string name="error_http_not_found">На сервері немає цього файлу. Можливо, посилання застаріло.</string>
+    <string name="error_http_gone">Файл видалено із сервера.</string>
+    <string name="error_http_server_error">На сервері сталася помилка. VoltGet спробує знову.</string>
+    <string name="error_http_throttled">Сервер попросив VoltGet чекати довше, ніж той готовий. Спробуйте пізніше.</string>
+    <string name="error_dns_failed">Не вдалося знайти ім’я сервера. Перевірте адресу та з’єднання.</string>
+    <string name="error_tls_failed">Не вдалося встановити захищене з’єднання із сервером.</string>
+    <string name="error_proxy_auth_rejected">Проксі не прийняв ім’я користувача або пароль.</string>
+    <string name="error_proxy_failed">Проксі недоступний або відхилив з’єднання.</string>
+    <string name="error_insecure_redirect">Сервер спробував перевести це завантаження з HTTPS на незашифрований HTTP, тож VoltGet його зупинив.</string>
+    <string name="error_torrent_invalid">Це magnet-посилання або торент-файл недійсні.</string>
+    <string name="error_torrent_unsafe_path">Торент вказує файл поза власною текою, тож VoltGet його зупинив.</string>
+    <string name="error_torrent_no_peers">Жоден учасник не надіслав відомостей про цей торент.</string>
+    <string name="error_torrent_engine_failed">Торент-рушій не зміг продовжити роботу з цим торентом.</string>
+    <string name="error_torrent_already_added">Цей торент уже є у списку.</string>
+    <string name="error_media_drm_protected">Цей потік захищено (DRM), тому відтворити його може лише ліцензований програвач. VoltGet не обходить цей захист.</string>
+    <string name="error_media_manifest_invalid">Плейлист або маніфест потоку використати не можна.</string>
+    <string name="error_media_not_a_stream">Ця адреса не є плейлистом HLS чи маніфестом DASH.</string>
+    <string name="error_media_choice_gone">Вибрана якість більше не пропонується. Нічого іншого замість неї не завантажено. Виберіть знову.</string>
+    <string name="error_source_sign_in_required">Для цього завантаження потрібно увійти. Увійдіть на сайт у браузері й почніть завантаження звідти.</string>
+    <string name="error_source_needs_browser">Посилання відкрило сторінку, яку може пройти лише браузер: їй потрібен власний скрипт, перевірка, що ви людина, форма або нове посилання. Почніть завантаження з цієї сторінки в браузері, і VoltGet продовжить його.</string>
+    <string name="wait_queue_full">Очікування вільного місця в черзі</string>
+    <string name="wait_queue_stopped">Очікування запуску черги</string>
+    <string name="wait_offline">Очікує підключення до мережі</string>
+    <string name="wait_global_limit">Очікування: VoltGet уже виконує максимально дозволену кількість завантажень одночасно</string>
+    <string name="wait_quota">Ліміт трафіку вичерпано</string>
+    <string name="wait_excluded_route">Очікування: система надішле цей торент через мережевий адаптер, який ви виключили</string>
+    <string name="wait_user">Потрібне ваше рішення</string>
+    <string name="wait_retrying">Очікує повтору</string>
+    <string name="wait_credentials">Чекає на вхід</string>
+    <string name="wait_scheduled">Очікування</string>
+</resources>

@@ -1,0 +1,15 @@
+#EXTM3U
+# Corpus: live sliding window, last reload: the stream ended. The boundary
+# before 110 is still listed, so the first segment carries the tag.
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:110
+#EXT-X-DISCONTINUITY-SEQUENCE:8
+#EXT-X-DISCONTINUITY
+#EXTINF:4.0,
+live-110.ts
+#EXTINF:4.0,
+live-111.ts
+#EXTINF:2.0,
+live-112.ts
+#EXT-X-ENDLIST

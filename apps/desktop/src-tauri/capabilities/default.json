@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "VoltGet's own commands only, for the main window and its tool windows. The webview gets no filesystem, shell, process-spawning or HTTP-client capability: those plugins are not registered, so there is nothing to permit. Folder pickers, opening files and revealing them in Explorer are VoltGet commands that act on paths the Core recorded or the user picked in a system dialog. A window may set its own title and close itself; nothing else about windows is exposed.",
+  "windows": [
+    "main",
+    "add",
+    "add-*",
+    "batch",
+    "options",
+    "scheduler",
+    "queues",
+    "browser",
+    "network",
+    "watch",
+    "insights",
+    "help",
+    "torrent",
+    "rss",
+    "creator",
+    "cloud-explorer",
+    "about",
+    "props-*",
+    "progress-*",
+    "notice"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-close"
+  ]
+}

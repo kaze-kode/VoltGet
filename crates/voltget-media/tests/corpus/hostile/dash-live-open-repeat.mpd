@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hostile: a live timeline whose open r="-1" one-tick run starts in 2000.
+     Up to "now" that is hundreds of millions of segments; the live reader
+     must refuse it arithmetically, before allocating anything. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" availabilityStartTime="2000-01-01T00:00:00Z" minimumUpdatePeriod="PT2S">
+  <Period id="p0" start="PT0S">
+    <AdaptationSet mimeType="video/mp4">
+      <SegmentTemplate timescale="1" media="$Time$.m4s">
+        <SegmentTimeline><S t="0" d="1" r="-1"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="v" bandwidth="1000000" width="854" height="480"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

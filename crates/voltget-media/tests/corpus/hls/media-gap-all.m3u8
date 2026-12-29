@@ -1,0 +1,11 @@
+#EXTM3U
+# Corpus: every segment marked missing: nothing to download.
+#EXT-X-TARGETDURATION:4
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-GAP
+#EXTINF:4.0,
+g0.ts
+#EXT-X-GAP
+#EXTINF:4.0,
+g1.ts
+#EXT-X-ENDLIST

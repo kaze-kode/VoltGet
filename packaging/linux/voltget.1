@@ -1,0 +1,22 @@
+.TH VOLTGET 1 "" "VoltGet @VERSION@" "User Commands"
+.SH NAME
+voltget \- download manager with segmented downloads, torrents and browser capture
+.SH SYNOPSIS
+.B voltget
+.RI [ address | file.torrent ]
+.SH DESCRIPTION
+Starts VoltGet. With an
+.BR http ,
+.BR https ,
+.B ftp
+or
+.B magnet
+address, or with a .torrent file, VoltGet offers to download it. When VoltGet
+already runs, the address is handed to it and no second window opens.
+.SH FILES
+.TP
+.I ~/.local/share/com.voltget.desktop
+Downloads in progress, settings and the list of downloads.
+.SH SEE ALSO
+.BR voltget-cli (1),
+/usr/share/doc/voltget/README-LINUX.txt

@@ -1,0 +1,6 @@
+{"_corpus": "Resolver corpus. Class: an API's JSON reply listing a folder's files, each with its name, its length in bytes and a link that names nothing of the file. Both links carry the folder's identifier. Expected: the link whose declared length the probe confirms is taken, landing_page, high (before: medium, refused for a new download). With the lengths in other units ({SIZE} in KiB) nothing is confirmed: medium, taken only against bytes on disk.",
+ "folder": "Ab12cd34",
+ "files": [
+  {"name": "report-2026.zip", "size": {SIZE}, "url": "/files/Ab12cd34/1"},
+  {"name": "report-2026-notes.txt", "size": {OTHER}, "url": "/files/Ab12cd34/2"}
+ ]}

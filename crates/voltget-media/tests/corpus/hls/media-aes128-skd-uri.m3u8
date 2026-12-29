@@ -1,0 +1,8 @@
+#EXTM3U
+# Corpus: METHOD=AES-128 but the key lives at a FairPlay skd: URI. Not
+# ordinary HLS: refused before any key request.
+#EXT-X-TARGETDURATION:6
+#EXT-X-KEY:METHOD=AES-128,URI="skd://key.example.test/asset-2"
+#EXTINF:6.0,
+s0.ts
+#EXT-X-ENDLIST

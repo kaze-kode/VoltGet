@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Resolver corpus. Class: human check on a busy page: navigation links and
+     an advert dressed as the download sit around the challenge widget.
+     Expected: human_check; the advert is never taken. -->
+<html>
+<head><meta charset="utf-8"><title>Verify to continue</title></head>
+<body>
+<nav><a href="/">Home</a> <a href="/help">Help</a> <a href="/pricing">Premium</a></nav>
+<a class="download-button big" href="/promo/Setup.exe">Download Now</a>
+<form action="/verify" method="post">
+<div class="widget" data-sitekey="test-site-key-0001"></div>
+<input type="submit" value="Verify">
+</form>
+</body>
+</html>

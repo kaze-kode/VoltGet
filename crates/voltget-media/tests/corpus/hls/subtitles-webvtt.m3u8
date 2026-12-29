@@ -1,0 +1,9 @@
+#EXTM3U
+# Corpus: a subtitle media playlist (WebVTT segments).
+#EXT-X-TARGETDURATION:30
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXTINF:30.0,
+en-0.vtt
+#EXTINF:30.0,
+en-1.vtt
+#EXT-X-ENDLIST

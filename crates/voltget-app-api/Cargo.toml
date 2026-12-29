@@ -1,0 +1,152 @@
+[package]
+name = "voltget-app-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Stable, UI-facing application API over the VoltGet download core. No desktop dependencies."
+
+[dependencies]
+voltget-core = { path = "../voltget-core" }
+voltget-media = { path = "../voltget-media" }
+voltget-helpers = { path = "../voltget-helpers" }
+voltget-torrent = { path = "../voltget-torrent" }
+voltget-debrid = { path = "../voltget-debrid" }
+# Cloud Export: the provider uploads; the Core lends it a network.
+voltget-cloud = { path = "../voltget-cloud" }
+voltget-archive = { path = "../voltget-archive" }
+# Post-download malware scanning: the scanner-neutral interface and the
+# Defender adapter. The Core sees verdicts, never a scanner's switches.
+voltget-scan = { path = "../voltget-scan" }
+# The application updater: release sources, signatures, staging and its
+# state machine. The Core lends it a network and nothing else.
+voltget-update = { path = "../voltget-update" }
+voltget-local-api = { path = "../voltget-local-api" }
+voltget-browser = { path = "../voltget-browser" }
+tracing-subscriber = { workspace = true }
+url = "2.5"
+# RSS and Atom feeds (`rss`): never expands entities; a DOCTYPE is refused.
+quick-xml = "0.37"
+bytes = { workspace = true }
+sha2 = { workspace = true }
+urlencoding = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+tokio = { workspace = true, features = ["process"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_path_to_error = "0.1"
+thiserror = { workspace = true }
+tracing = { workspace = true }
+hex = { workspace = true }
+# Unpacks a signed media tool update; already in the tree.
+flate2 = "1"
+rand = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+
+[features]
+# Helpers that let a test put the Core in a state it would otherwise have to
+# spend real time reaching. Never built into the app.
+test-support = []
+
+# QA builds only: an extra certificate the TLS client trusts, so the real app
+# can be tested against a local HTTPS fixture (the Cloud File Explorer's
+# WebDAV/Nextcloud fixture). Adds a trust anchor; never weakens or skips
+# verification. The desktop shell refuses it outside a debug build.
+qa-trust-roots = ["voltget-core/test-trust-roots"]
+
+# The torrent load harness (src/bin/torrent_load.rs), for the S8 resource
+# numbers. Enables nothing else: it only keeps that binary out of normal builds.
+load-harness = []
+
+# Torrent Multi-WAN on libtorrent (docs/TORRENT-MULTIWAN.md). Needs
+# VOLTGET_LIBTORRENT_ROOT at build time; without it torrents run as always.
+torrent-multiwan = ["voltget-torrent/libtorrent"]
+
+# A URL-resolver provider that misbehaves on request, for the provider tests
+# (`tests/providers.rs`). Built only with test-support, never into the app.
+[[bin]]
+name = "voltget-torrent-load"
+path = "src/bin/torrent_load.rs"
+required-features = ["load-harness"]
+
+# Program 06 benchmark driver (src/bin/p06_drive.rs): one download through the Core, timed from outside.
+[[bin]]
+name = "voltget-p06-drive"
+path = "src/bin/p06_drive.rs"
+required-features = ["load-harness"]
+
+# A command-line antivirus stand-in for the custom scanner (ENG-077) tests.
+[[bin]]
+name = "voltget-fake-scanner"
+path = "src/bin/voltget-fake-scanner.rs"
+required-features = ["test-support"]
+test = false
+doc = false
+
+# A yt-dlp stand-in for the playlist listing (ENG-083) tests.
+[[bin]]
+name = "voltget-fake-ytdlp"
+path = "src/bin/voltget-fake-ytdlp.rs"
+required-features = ["test-support"]
+test = false
+doc = false
+
+[[bin]]
+name = "voltget-test-resolver"
+path = "src/bin/voltget-test-resolver.rs"
+required-features = ["test-support"]
+test = false
+doc = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
+
+# Linux has no DPAPI: the key that seals saved secrets is kept by the desktop's
+# Secret Service (secret_linux.rs). Its D-Bus client, and the cipher.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+ring = "0.17"
+futures-util = { version = "0.3", default-features = false }
+# The key and its copies are wiped when dropped (I4). Already in the lock
+# files through other packages: no new package, no new notice.
+zeroize = "1"
+
+# Android: the key comes from the Android Keystore through the app
+# (secret_android.rs); only the cipher is needed here.
+[target.'cfg(target_os = "android")'.dependencies]
+ring = "0.17"
+zeroize = "1"
+
+[dev-dependencies]
+voltget-app-api = { path = ".", features = ["test-support"] }
+# The same engine crate as above, with the test-only trust-anchor seam turned
+# on so a local HTTPS origin can be used. Feature unification keeps this to
+# test builds: `cargo build` and the desktop shell never enable it. It is
+# also what turns them on for the Core's own tests in a workspace run (CI's
+# `cargo test --workspace`): `cargo test -p voltget-core` alone compiles the
+# tests that need them to nothing unless given `--features` (81).
+voltget-core = { path = "../voltget-core", features = ["test-trust-roots", "test-dns-faults", "test-session-hooks"] }
+chrono-tz = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+voltget-testserver = { path = "../voltget-testserver" }
+# The same torrent crate as above, with the local-swarm helpers a test needs.
+voltget-torrent = { path = "../voltget-torrent", features = ["test-support"] }
+# The same debrid crate, with the provider a test can run against.
+voltget-debrid = { path = "../voltget-debrid", features = ["test-support"] }
+# The same archive crate, with the scripted engine and the fixture writers.
+voltget-archive = { path = "../voltget-archive", features = ["test-support"] }
+voltget-scan = { path = "../voltget-scan", features = ["test-support"] }
+# The same cloud crate, with the in-memory providers a test exports to.
+voltget-cloud = { path = "../voltget-cloud", features = ["test-support"] }
+voltget-update = { path = "../voltget-update", features = ["test-support"] }
+voltget-helpers = { path = "../voltget-helpers" }
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
+sha2 = { workspace = true }
+bytes = { workspace = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+# The soak, scale and endurance tests read the process memory and handle
+# counts through Win32 (on Linux: /proc/self, tests/support/proc_stats.rs).
+windows-sys = { version = "0.59", features = ["Win32_System_Threading", "Win32_System_ProcessStatus"] }

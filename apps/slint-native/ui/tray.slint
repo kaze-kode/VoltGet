@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// VoltGet's notification-area icon and its menu (tray.rs `build_menu`):
+// Open · Add Download · Add Torrent · Pause All/Resume All · Clipboard
+// Monitor ✓ · Exit. A left click opens the main window.
+
+export component VoltTray inherits SystemTrayIcon {
+    in property <image> image;
+    in property <string> tip: "VoltGet";
+    in property <string> l-open;
+    in property <string> l-add;
+    in property <string> l-torrent;
+    in property <string> l-flow;
+    in property <bool> flow-enabled;
+    in property <string> l-clipboard;
+    in property <bool> clipboard-on;
+    in property <string> l-exit;
+    callback command(string);
+    icon: image;
+    tooltip: tip;
+    title: "VoltGet";
+    clicked => { root.command("open"); }
+    Menu {
+        MenuItem { title: root.l-open; activated => { root.command("open"); } }
+        MenuSeparator { }
+        MenuItem { title: root.l-add; activated => { root.command("add"); } }
+        MenuItem { title: root.l-torrent; activated => { root.command("torrent"); } }
+        MenuSeparator { }
+        MenuItem { title: root.l-flow; enabled: root.flow-enabled; activated => { root.command("flow"); } }
+        MenuItem { title: root.l-clipboard; checkable: true; checked: root.clipboard-on; activated => { root.command("clipboard"); } }
+        MenuSeparator { }
+        MenuItem { title: root.l-exit; activated => { root.command("exit"); } }
+    }
+}

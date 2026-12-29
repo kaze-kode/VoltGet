@@ -1,0 +1,120 @@
+# VoltGet's native desktop frontend: Slint windows over the unchanged engine.
+#
+# Deliberately its own cargo project, like apps/desktop: the Core keeps
+# building and testing with no GUI toolkit anywhere in its graph. The empty
+# [workspace] table is what keeps cargo from adopting it.
+#
+# It replaces the Tauri/WebView2 shell (apps/desktop, kept as the rollback
+# baseline) and sits on exactly the same boundary: voltget-app-api's
+# VoltGetCore. Nothing here decides about ranges, connections, retries, disk
+# layout or persistence.
+[workspace]
+
+[package]
+name = "voltget-slint-native"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+license = "AGPL-3.0-only"
+publish = false
+description = "VoltGet native desktop shell (Slint, software renderer). Owns windows; owns no download logic."
+
+[[bin]]
+name = "VoltGet"
+path = "src/main.rs"
+
+[features]
+# QA builds only, as in apps/desktop: trust the certificate named by
+# VOLTGET_DEV_TRUST_DER. Refused outside a debug build.
+qa-trust-roots = ["voltget-app-api/qa-trust-roots"]
+
+[dependencies]
+# The ONLY engine dependency, as for the Tauri shell: no voltget-core, so the
+# scheduler, ledger, transport and resume store are out of reach by
+# construction.
+voltget-app-api = { path = "../../crates/voltget-app-api" }
+voltget-helpers = { path = "../../crates/voltget-helpers" }
+voltget-browser = { path = "../../crates/voltget-browser" }
+voltget-browser-bridge = { path = "../../crates/voltget-browser-bridge" }
+voltget-clipboard = { path = "../../crates/voltget-clipboard" }
+
+# Slint under its GPL-3.0 option, which section 13 lets VoltGet (AGPL-3.0-only) combine with. AboutSlint
+# stays with the third-party notices (Help › Legal, round 94). Software
+# renderer only: no Skia, no FemtoVG/OpenGL, no WebView. The winit backend
+# with AccessKit (UI Automation), the Shell_NotifyIcon tray, and winit access
+# for the HWND (DWM title bar, pickers' owner) and dropped files.
+slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "system-tray", "unstable-winit-030", "software-renderer-path", "unstable-fontique-011"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+urlencoding = "2"
+url = "2"
+# NFD for the access keys and type-ahead (ui/mnemonics.ts `plain`); already in the tree through url.
+icu_normalizer = "2"
+# Help search folds marks away (help/articles.ts `\p{M}`); already in the tree through icu_normalizer.
+icu_properties = "2"
+# The tray badge: the brand PNGs decoded (already in the graph through Slint).
+png = "0.18"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+rfd = { version = "0.16", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Registry", "Win32_System_Shutdown", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Windows toast notifications through WinRT; the version voltget-core links.
+windows = { version = "0.61", default-features = false, features = ["UI_Notifications", "Data_Xml_Dom", "Foundation", "Foundation_Collections", "Win32_System_WinRT"] }
+
+# Linux (port plan, L4): rfd needs a dialog backend there; the desktop portal
+# works on GNOME, KDE and inside sandboxes, and runs on the app's tokio.
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.16", default-features = false, features = ["xdg-portal", "tokio"] }
+# The PC's wall clock (localtime_r), the single-instance lock (flock) and the
+# peer's user (SO_PEERCRED).
+libc = "0.2"
+# The desktop's sign-out reaches a program as SIGTERM (app.rs).
+tokio = { version = "1", features = ["signal"] }
+# Desktop notifications (org.freedesktop.Notifications) and Show in folder
+# (org.freedesktop.FileManager1) over the session bus; already in the graph
+# through rfd's portal backend, on the same tokio.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-util = { version = "0.3", default-features = false }
+# The clipboard on X11 and Wayland; already in the graph through Slint.
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+# Dates as CLDR writes them (calendar, digits, day periods), which Windows'
+# own ICU does there; the same ICU4X release as icu_normalizer.
+icu_datetime = "2"
+icu_calendar = "2"
+icu_locale_core = "2"
+
+[dev-dependencies]
+# Tests only (src/probe.rs, round 99): a drawn window's elements read from Slint's own item tree, where they are
+# laid out. The same vendored crate as Slint's own (the patch below); nothing of it reaches the app.
+i-slint-core = { version = "=1.18.1", default-features = false }
+
+[build-dependencies]
+slint-build = "=1.18.1"
+embed-resource = "3"
+
+# Slint 1.18.1's core and winit backend, each with one narrow change (vendor/*/VOLTGET-PATCH.md): a focused element
+# only scrolled out of a Flickable's view keeps the keyboard, as in Chromium (D27); a combobox's value reaches UI
+# Automation as text, a number or not (D26), and names leave out a leading direction mark. Remove when Slint does
+# these itself.
+[patch.crates-io]
+i-slint-core = { path = "vendor/i-slint-core" }
+i-slint-backend-winit = { path = "vendor/i-slint-backend-winit" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Iteration builds: the engine and Slint optimised, this crate quick to
+# rebuild. The per-block checksums keep their full speed, as in apps/desktop.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 2
+[profile.dev.package.crc32fast]
+opt-level = 3

@@ -1,0 +1,46 @@
+.TH VOLTGET-CLI 1 "" "VoltGet @VERSION@" "User Commands"
+.SH NAME
+voltget-cli \- VoltGet from the command line
+.SH SYNOPSIS
+.B voltget-cli get
+.I address
+.B \-o
+.I file
+.br
+.B voltget-cli add
+.I address
+.RB [ \-\-folder
+.IR folder ]
+.br
+.B voltget-cli list
+.RB [ \-\-json ]
+.SH DESCRIPTION
+.B get
+downloads by itself.
+.BR add ,
+.BR list ,
+.BR info ,
+.BR pause ,
+.BR resume ,
+.BR cancel ,
+.B remove
+and the other commands ask the running VoltGet.
+.B voltget-cli help
+lists every command and option.
+.PP
+.BR formats ,
+.B video
+and
+.B network
+read a video page, download a chosen format of it and show the connection;
+.B wait
+follows one download to its end.
+.B mcp
+serves the running VoltGet to an AI agent over standard input and output
+(Options, MCP & CLI; off until turned on there).
+.SH EXIT STATUS
+0 done, 2 bad command line, 3 VoltGet is not running, 4 not found, 5 refused,
+6 token refused, 7 other.
+.SH SEE ALSO
+.BR voltget (1),
+/usr/share/doc/voltget/README-LINUX.txt

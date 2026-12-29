@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">种子不使用此代理：只有 SOCKS5 代理能传输种子，因此种子流量直接连接。</string>
+    <string name="proxy_torrents_through">种子也使用此代理：对等连接和 HTTP(S) Tracker。DHT、本地发现和 UDP Tracker 已关闭，VoltGet 不接受传入的对等连接。</string>
+    <string name="error_network">网络错误导致下载中断。</string>
+    <string name="error_rejected">服务器拒绝了请求。</string>
+    <string name="error_auth_required">服务器要求登录，或登录已过期。</string>
+    <string name="error_resource_changed">下载过程中服务器上的文件发生了变化。</string>
+    <string name="error_storage">无法保存文件 — 请检查可用空间和文件夹权限。</string>
+    <string name="error_integrity">文件未通过完整性检查。</string>
+    <string name="error_no_interface">没有可用的网络连接。</string>
+    <string name="error_invalid_request">链接无效。</string>
+    <string name="error_unsupported">不支持此类下载。</string>
+    <string name="error_internal">发生意外错误。</string>
+    <string name="media_live">直播</string>
+    <string name="error_http_forbidden">服务器拒绝访问此文件。</string>
+    <string name="error_http_not_found">服务器上没有此文件。链接可能已过时。</string>
+    <string name="error_http_gone">文件已从服务器上删除。</string>
+    <string name="error_http_server_error">服务器出现问题。VoltGet 会重试。</string>
+    <string name="error_http_throttled">服务器要求 VoltGet 等待的时间超出其上限。请稍后再试。</string>
+    <string name="error_dns_failed">找不到服务器名称。请检查地址和网络连接。</string>
+    <string name="error_tls_failed">无法与服务器建立安全连接。</string>
+    <string name="error_proxy_auth_rejected">代理不接受该用户名或密码。</string>
+    <string name="error_proxy_failed">无法连接到代理，或代理拒绝了连接。</string>
+    <string name="error_insecure_redirect">服务器试图将此下载从 HTTPS 切换为未加密的 HTTP，因此 VoltGet 已将其停止。</string>
+    <string name="error_torrent_invalid">此磁力链接或种子文件无效。</string>
+    <string name="error_torrent_unsafe_path">该种子指向其文件夹之外的文件，因此 VoltGet 已将其停止。</string>
+    <string name="error_torrent_no_peers">没有其他节点提供该种子的详细信息。</string>
+    <string name="error_torrent_engine_failed">种子引擎无法继续处理此种子。</string>
+    <string name="error_torrent_already_added">此种子已在列表中。</string>
+    <string name="error_media_drm_protected">此流受保护（DRM），只有获得授权的播放器才能播放。VoltGet 不会绕过这种保护。</string>
+    <string name="error_media_manifest_invalid">无法使用该流的播放列表或清单。</string>
+    <string name="error_media_not_a_stream">该地址不是 HLS 播放列表或 DASH 清单。</string>
+    <string name="error_media_choice_gone">您选择的画质已不再提供。未下载其他内容代替。请重新选择。</string>
+    <string name="error_source_sign_in_required">此下载需要登录。请在浏览器中登录该网站，然后从那里开始下载。</string>
+    <string name="error_source_needs_browser">该链接打开了一个只有浏览器才能通过的页面：它需要自身的脚本、人机验证、表单或新的链接。请在浏览器中从该页面开始下载，VoltGet 会接手后续工作。</string>
+    <string name="wait_queue_full">正在等待队列中的空闲位置</string>
+    <string name="wait_queue_stopped">正在等待队列启动</string>
+    <string name="wait_offline">正在等待网络连接</string>
+    <string name="wait_global_limit">等待中：VoltGet 已在运行允许的最大同时下载数</string>
+    <string name="wait_quota">流量配额已用完</string>
+    <string name="wait_excluded_route">等待中：系统会通过你已排除的网络适配器发送此种子</string>
+    <string name="wait_user">需要你的决定</string>
+    <string name="wait_retrying">等待重试</string>
+    <string name="wait_credentials">等待登录</string>
+    <string name="wait_scheduled">正在等待</string>
+</resources>

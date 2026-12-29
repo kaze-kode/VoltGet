@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">تورنت‌ها از این پراکسی استفاده نمی‌کنند: فقط پراکسی SOCKS5 می‌تواند آن‌ها را منتقل کند، پس ترافیک تورنت مستقیم می‌رود.</string>
+    <string name="proxy_torrents_through">تورنت‌ها هم از این پراکسی استفاده می‌کنند: اتصال به همتاها و ردیاب‌های HTTP(S). DHT، کشف محلی و ردیاب‌های UDP خاموش‌اند و VoltGet همتاهای ورودی را نمی‌پذیرد.</string>
+    <string name="error_network">یک خطای شبکه بارگیری را قطع کرد.</string>
+    <string name="error_rejected">سرور درخواست را رد کرد.</string>
+    <string name="error_auth_required">سرور از شما می‌خواهد وارد شوید، یا ورود شما منقضی شده است.</string>
+    <string name="error_resource_changed">فایل در حین بارگیری روی سرور تغییر کرد.</string>
+    <string name="error_storage">فایل ذخیره نشد — فضای خالی و مجوزهای پوشه را بررسی کنید.</string>
+    <string name="error_integrity">فایل در بررسی یکپارچگی رد شد.</string>
+    <string name="error_no_interface">هیچ اتصال شبکه قابل‌استفاده‌ای در دسترس نیست.</string>
+    <string name="error_invalid_request">پیوند معتبر نیست.</string>
+    <string name="error_unsupported">این نوع بارگیری پشتیبانی نمی‌شود.</string>
+    <string name="error_internal">خطای غیرمنتظره‌ای رخ داد.</string>
+    <string name="media_live">زنده</string>
+    <string name="error_http_forbidden">سرور دسترسی به این فایل را رد کرد.</string>
+    <string name="error_http_not_found">سرور این فایل را ندارد. شاید پیوند قدیمی باشد.</string>
+    <string name="error_http_gone">فایل از سرور حذف شده است.</string>
+    <string name="error_http_server_error">سرور دچار مشکل شد. VoltGet دوباره تلاش می‌کند.</string>
+    <string name="error_http_throttled">سرور از VoltGet خواست بیش از حد مجاز صبر کند. بعداً دوباره تلاش کنید.</string>
+    <string name="error_dns_failed">نام سرور پیدا نشد. نشانی و اتصال خود را بررسی کنید.</string>
+    <string name="error_tls_failed">اتصال امن با سرور برقرار نشد.</string>
+    <string name="error_proxy_auth_rejected">پراکسی نام کاربری یا گذرواژه را نپذیرفت.</string>
+    <string name="error_proxy_failed">به پراکسی دسترسی نبود یا اتصال را رد کرد.</string>
+    <string name="error_insecure_redirect">سرور تلاش کرد این دانلود را از HTTPS به HTTP ساده ببرد، پس VoltGet آن را متوقف کرد.</string>
+    <string name="error_torrent_invalid">این پیوند مگنت یا فایل تورنت معتبر نیست.</string>
+    <string name="error_torrent_unsafe_path">تورنت فایلی بیرون از پوشهٔ خودش نام برده، پس VoltGet آن را متوقف کرد.</string>
+    <string name="error_torrent_no_peers">هیچ همتای دیگری جزئیات این تورنت را نفرستاد.</string>
+    <string name="error_torrent_engine_failed">موتور تورنت نتوانست این تورنت را ادامه دهد.</string>
+    <string name="error_torrent_already_added">این تورنت از قبل در فهرست است.</string>
+    <string name="error_media_drm_protected">این پخش محافظت‌شده (DRM) است، پس فقط یک پخش‌کنندهٔ مجاز می‌تواند آن را پخش کند. VoltGet این محافظت را دور نمی‌زند.</string>
+    <string name="error_media_manifest_invalid">فهرست پخش یا مانیفست جریان قابل استفاده نیست.</string>
+    <string name="error_media_not_a_stream">این نشانی فهرست پخش HLS یا مانیفست DASH نیست.</string>
+    <string name="error_media_choice_gone">کیفیتی که انتخاب کردید دیگر ارائه نمی‌شود. چیز دیگری به‌جای آن دانلود نشد. دوباره انتخاب کنید.</string>
+    <string name="error_source_sign_in_required">این دانلود نیاز به ورود دارد. در مرورگر وارد سایت شوید و دانلود را از همان‌جا شروع کنید.</string>
+    <string name="error_source_needs_browser">پیوند صفحه‌ای را باز کرد که فقط مرورگر می‌تواند از آن عبور کند: به اسکریپت خودش، بررسی انسان بودن شما، یک فرم یا پیوند تازه نیاز دارد. بارگیری را از همان صفحه در مرورگرتان شروع کنید تا VoltGet ادامه‌اش را انجام دهد.</string>
+    <string name="wait_queue_full">در انتظار جای خالی در صف</string>
+    <string name="wait_queue_stopped">در انتظار شروع صف</string>
+    <string name="wait_offline">در انتظار اتصال شبکه</string>
+    <string name="wait_global_limit">در انتظار: VoltGet هم‌اکنون بیشترین تعداد مجاز بارگیری هم‌زمان را اجرا می‌کند</string>
+    <string name="wait_quota">یک سهمیهٔ داده تمام شده است</string>
+    <string name="wait_excluded_route">در انتظار: سیستم این تورنت را از طریق آداپتور شبکه‌ای که مستثنا کرده‌اید می‌فرستد</string>
+    <string name="wait_user">منتظر تصمیم شما</string>
+    <string name="wait_retrying">در انتظار تلاش دوباره</string>
+    <string name="wait_credentials">در انتظار ورود</string>
+    <string name="wait_scheduled">در انتظار</string>
+</resources>

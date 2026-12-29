@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.voltget.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>VoltGet</name>
+  <developer id="kazekode">
+    <name>KazeKode</name>
+  </developer>
+  <summary>Download files, videos and torrents</summary>
+  <description>
+    <p>VoltGet downloads files over HTTP(S), FTP and BitTorrent. It splits large downloads over several connections, resumes them after a restart, and takes links from Chromium-family browsers and Firefox through its extension.</p>
+    <p>Video and audio pages are read with the bundled yt-dlp and FFmpeg.</p>
+    <p>KazeKode - Engineered to Flow.</p>
+  </description>
+  <launchable type="desktop-id">com.voltget.desktop.desktop</launchable>
+  <categories>
+    <category>Network</category>
+    <category>FileTransfer</category>
+  </categories>
+  <provides>
+    <binary>voltget</binary>
+    <binary>voltget-cli</binary>
+    <mediatype>x-scheme-handler/magnet</mediatype>
+    <mediatype>application/x-bittorrent</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-22" type="stable"/>
+  </releases>
+</component>

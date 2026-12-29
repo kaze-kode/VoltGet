@@ -1,0 +1,92 @@
+{
+  "manifest_version": 3,
+  "name": "VoltGet — Download Manager & Accelerator",
+  "short_name": "VoltGet",
+  "version": "1.0.0",
+  "description": "Hand browser downloads and page media to the VoltGet desktop app. By KazeKode. Engineered to Flow.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtCJPv0Zc+klrwh5bWeJAAFKTvVSaXfBsvvjIzCw/nQVAl5sDJZLme//F3tbDoAc6zV9WYZxVQIXTwDKSIQGuS2dTvUGNO0e3rn1gXKqt+BnkUJ3ipcVOODcUtcXYndtDQn5f403gKY6sXNH7pAU34tTNUbir5jXBtwInpj2cK9Be6NWmV7SfGwIdok4TwdP8fOHfZ7QNKkgh61Su/IeR88oarXUn3DF6YUN1y/B4oonJqiVJGPl1v/mOWq1uBtqzeLeNsriU8Ys97+4VzlTOxgOVfUBoqKQYKn8Mjn2khmPOFw9cRgII62uvuztsX/XbUKI5sjGv45N3DJxCQUpGwwIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "action": {
+    "default_title": "VoltGet",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "downloads",
+    "storage",
+    "cookies",
+    "webRequest",
+    "contextMenus",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "lib/compat.js",
+      "lib/videosites.js",
+      "lib/policy.js",
+      "lib/store.js",
+      "lib/native.js",
+      "lib/requests.js",
+      "lib/sources.js",
+      "lib/media.js",
+      "lib/videos.js",
+      "lib/handoff.js",
+      "lib/menus.js",
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "grabber.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "clicks.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "incognito": "spanning",
+  "minimum_chrome_version": "116",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "voltget@voltget.app",
+      "strict_min_version": "121.0"
+    }
+  },
+  "default_locale": "en"
+}

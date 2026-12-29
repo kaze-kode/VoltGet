@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http is what many file servers still speak, and the person chooses the address. The engine asks before one a
+     web page chose (DownloadHold::InsecureConnection). WebView (the in-app browser) and the engine trust the
+     system certificates only; one the person installed is not trusted yet (docs/android/LIMITATIONS.md). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "VoltGet",
+  "mainBinaryName": "VoltGet",
+  "identifier": "com.voltget.desktop",
+  "build": {
+    "beforeDevCommand": "npm run tauri:dev-renderer",
+    "devUrl": "http://localhost:5174/",
+    "beforeBuildCommand": "npm run tauri:prepare",
+    "frontendDist": "../out/tauri"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "VoltGet",
+        "width": 1180,
+        "height": 690,
+        "minWidth": 960,
+        "minHeight": 560,
+        "resizable": true,
+        "decorations": false,
+        "shadow": true,
+        "center": true,
+        "visible": false,
+        "focus": false,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--process-per-site --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/voltget-nm-host",
+      "binaries/voltget-cli"
+    ],
+    "resources": {
+      "../../../extensions/browser": "extension/",
+      "icons/icon.png": "notification-icon.png"
+    },
+    "publisher": "KazeKode",
+    "copyright": "Copyright (c) 2026 KazeKode",
+    "shortDescription": "Download manager and accelerator",
+    "longDescription": "VoltGet downloads faster by splitting a file across connections and network links, and takes over downloads from your browser.",
+    "category": "Utility",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "perMachine",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "uninstallerIcon": "icons/icon.ico",
+        "displayLanguageSelector": true,
+        "languages": [
+          "English",
+          "Arabic",
+          "French",
+          "German",
+          "Spanish",
+          "PortugueseBR",
+          "Italian",
+          "Turkish",
+          "Russian",
+          "Ukrainian",
+          "Dutch",
+          "Vietnamese",
+          "Japanese",
+          "Korean",
+          "SimpChinese",
+          "TradChinese"
+        ],
+        "installerHooks": "installer/hooks.nsh"
+      }
+    }
+  }
+}

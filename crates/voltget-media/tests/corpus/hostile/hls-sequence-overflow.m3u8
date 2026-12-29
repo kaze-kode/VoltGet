@@ -1,0 +1,9 @@
+#EXTM3U
+# Hostile: media sequence numbers that overflow.
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:18446744073709551615
+#EXTINF:6.0,
+a.ts
+#EXTINF:6.0,
+b.ts
+#EXT-X-ENDLIST

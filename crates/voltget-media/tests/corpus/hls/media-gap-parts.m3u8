@@ -1,0 +1,18 @@
+#EXTM3U
+# Corpus: a finished low-latency recording whose second segment lost a part
+# (GAP=YES): that segment is incomplete and is left out.
+#EXT-X-VERSION:9
+#EXT-X-TARGETDURATION:4
+#EXT-X-PART-INF:PART-TARGET=2.0
+#EXT-X-MAP:URI="init.mp4"
+#EXT-X-PART:DURATION=2.0,URI="s0.p0.m4s",INDEPENDENT=YES
+#EXT-X-PART:DURATION=2.0,URI="s0.p1.m4s"
+#EXTINF:4.0,
+s0.m4s
+#EXT-X-PART:DURATION=2.0,URI="s1.p0.m4s",INDEPENDENT=YES
+#EXT-X-PART:DURATION=2.0,URI="s1.p1.m4s",GAP=YES
+#EXTINF:4.0,
+s1.m4s
+#EXTINF:4.0,
+s2.m4s
+#EXT-X-ENDLIST

@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output
+target/
+out/
+dist/
+gen/
+*.tsbuildinfo
+*.log
+
+# Generated from the brand pack in assets/brand, which is the master source.
+# Run `npm run icons` from apps/desktop to put them back.
+extensions/browser/icons/
+
+# Sidecars built and staged by apps/desktop/scripts/stage-sidecars.mjs.
+apps/desktop/src-tauri/binaries/
+
+# Media helpers staged for the installer by apps/desktop/scripts/tauri-build.mjs.
+apps/desktop/media-stage/
+
+# OS
+Thumbs.db
+.DS_Store

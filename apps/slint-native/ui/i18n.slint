@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The active language, from the same locale files as the WebView2 renderer.
+// The shell (src/i18n.rs) answers `lookup*`; `rev` changes when the language
+// does, so every binding that reads a string through `t*` follows at once.
+
+export global I18n {
+    in property <int> rev;
+    in property <bool> rtl;
+    in property <string> locale: "en";
+    // text-align: start / end under the document's dir (Slint's own `start`
+    // is the left edge whatever the direction)
+    out property <TextHorizontalAlignment> align-start: rtl ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+    out property <TextHorizontalAlignment> align-end: rtl ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
+    pure callback lookup(string, int) -> string;
+    pure callback lookup1(string, string, string, int) -> string;
+    pure callback lookup2(string, string, string, string, string, int) -> string;
+    pure callback lookupn(string, string, int, int) -> string;
+    pure callback num(int, int) -> string;
+    pure callback lookupu(string, int) -> string;
+    // <bdi> / dir="auto": whether a text's first strong character is right-to-left
+    pure callback rtl-text(string) -> bool;
+
+    /// A message with no variables.
+    public pure function t(key: string) -> string {
+        return lookup(key, rev);
+    }
+    /// Upper case, as CSS text-transform: uppercase shows it.
+    public pure function tu(key: string) -> string {
+        return lookupu(key, rev);
+    }
+    /// One string variable.
+    public pure function t1(key: string, name: string, value: string) -> string {
+        return lookup1(key, name, value, rev);
+    }
+    public pure function t2(key: string, n1: string, v1: string, n2: string, v2: string) -> string {
+        return lookup2(key, n1, v1, n2, v2, rev);
+    }
+    /// One number variable (plural selector, formatted for the locale).
+    public pure function tn(key: string, name: string, n: int) -> string {
+        return lookupn(key, name, n, rev);
+    }
+    public pure function int(n: int) -> string {
+        return num(n, rev);
+    }
+}

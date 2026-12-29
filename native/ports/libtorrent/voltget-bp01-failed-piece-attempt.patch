@@ -1,0 +1,157 @@
+diff --git a/include/libtorrent/aux_/peer_connection.hpp b/include/libtorrent/aux_/peer_connection.hpp
+index e223e8c..8a17cfb 100644
+--- a/include/libtorrent/aux_/peer_connection.hpp
++++ b/include/libtorrent/aux_/peer_connection.hpp
+@@ -109,6 +109,10 @@ namespace libtorrent::aux {
+ 			, timed_out(false), busy(false)
+ 		{}
+ 
++		pending_block(piece_block const& b, std::uint8_t const fail_gen)
++			: pending_block(b)
++		{ piece_fail_generation = fail_gen; }
++
+ 		piece_block block;
+ 
+ 		static constexpr std::uint32_t not_in_buffer = 0x1fffffff;
+@@ -136,6 +140,12 @@ namespace libtorrent::aux {
+ 		// busy request at a time in each peer's queue
+ 		std::uint32_t busy:1;
+ 
++		// the failure generation of the block's piece when this request was
++		// made (torrent::piece_fail_generation()). If the piece has failed
++		// its hash check since, what this request brings back belongs to the
++		// failed attempt and is dropped.
++		std::uint8_t piece_fail_generation = 0;
++
+ 		bool operator==(pending_block const& b) const
+ 		{
+ 			return b.block == block
+diff --git a/include/libtorrent/aux_/torrent.hpp b/include/libtorrent/aux_/torrent.hpp
+index 1b97576..80e015a 100644
+--- a/include/libtorrent/aux_/torrent.hpp
++++ b/include/libtorrent/aux_/torrent.hpp
+@@ -529,6 +529,17 @@ namespace libtorrent::aux {
+ 		// at dispatch time to detect and ignore stale completions.
+ 		std::uint8_t picker_generation() const { return m_picker_generation; }
+ 
++		// bumped every time `piece` fails its hash check. A request records
++		// it when it is made; a block arriving for a request made before the
++		// piece's latest failure belongs to the failed attempt and is dropped
++		// (peer_connection::incoming_piece), so the restored piece starts
++		// empty: a peer on parole can then download it on its own.
++		std::uint8_t piece_fail_generation(piece_index_t const piece) const
++		{
++			auto const i = std::size_t(static_cast<int>(piece));
++			return i < m_piece_fail_generation.size() ? m_piece_fail_generation[i] : std::uint8_t(0);
++		}
++
+ 		aux::session_settings const& settings() const;
+ 		aux::session_interface& session() { return m_ses; }
+ 
+@@ -1651,6 +1662,10 @@ namespace libtorrent::aux {
+ 		// near wrapping an 8 bit counter.
+ 		std::uint8_t m_picker_generation = 0;
+ 
++		// per piece: how many times it has failed its hash check (wrapping),
++		// see piece_fail_generation(). Allocated on the first failure.
++		std::vector<std::uint8_t> m_piece_fail_generation;
++
+ 		// if the error occurred on a file, this is the index of that file
+ 		// there are a few special cases, when this is negative. See
+ 		// set_error()
+diff --git a/src/peer_connection.cpp b/src/peer_connection.cpp
+index b849932..bc22af8 100644
+--- a/src/peer_connection.cpp
++++ b/src/peer_connection.cpp
+@@ -2736,7 +2736,8 @@ namespace {
+ 			if (m_download_queue.empty())
+ 				m_counters.inc_stats_counter(counters::num_peers_down_requests);
+ 
+-			m_download_queue.insert(m_download_queue.begin(), b);
++			m_download_queue.insert(m_download_queue.begin()
++				, pending_block(b, t->piece_fail_generation(b.piece_index)));
+ 			if (!in_req_queue)
+ 			{
+ 				if (t->alerts().should_post<unwanted_block_alert>())
+@@ -2927,8 +2928,11 @@ namespace {
+ 		TORRENT_ASSERT_VAL(m_received_in_piece == p.length, m_received_in_piece);
+ 		m_received_in_piece = 0;
+ #endif
+-		// if the block we got is already finished, then ignore it
+-		if (picker.is_downloaded(block_finished))
++		// if the block we got is already finished, then ignore it. So is one
++		// requested before its piece last failed its hash check: it belongs to
++		// the failed attempt (see torrent::piece_fail_generation()).
++		if (picker.is_downloaded(block_finished)
++			|| b->piece_fail_generation != t->piece_fail_generation(block_finished.piece_index))
+ 		{
+ 			aux::waste_reason const reason
+ 				= (b->timed_out) ? aux::waste_reason::piece_timed_out
+@@ -3699,7 +3703,7 @@ namespace {
+ 				, remote(), pid(), block.block_index, block.piece_index);
+ 		}
+ 
+-		pending_block pb(block);
++		pending_block pb(block, t->piece_fail_generation(block.piece_index));
+ 		pb.busy = (flags & busy) ? true : false;
+ 		if (flags & time_critical)
+ 		{
+diff --git a/src/torrent.cpp b/src/torrent.cpp
+index 70ab02c..2e76128 100644
+--- a/src/torrent.cpp
++++ b/src/torrent.cpp
+@@ -5078,6 +5078,18 @@ namespace {
+ 			penalize_peers(peers, index, known_bad_peer);
+ 		}
+ 
++		// every request made for this piece so far belongs to the attempt that
++		// just failed: what they still bring back is dropped on arrival
++		// (peer_connection::incoming_piece). Otherwise those blocks would be
++		// written and recorded under their senders, all now on parole, and no
++		// peer on parole may pick a piece holding another peer's blocks.
++		{
++			auto const i = std::size_t(static_cast<int>(index));
++			if (m_piece_fail_generation.size() <= i)
++				m_piece_fail_generation.resize(std::size_t(m_torrent_file->num_pieces()), 0);
++			++m_piece_fail_generation[i];
++		}
++
+ 		// If m_storage isn't set here, it means we're shutting down
+ 		if (m_storage)
+ 		{
+@@ -5220,31 +5232,10 @@ namespace {
+ 		// and mark it as being interesting for download
+ 		TORRENT_ASSERT(!m_picker->have_piece(piece));
+ 
+-		// loop over all peers and re-request potential duplicate
+-		// blocks to this piece
+-		for (auto* p : m_connections)
+-		{
+-			TORRENT_INCREMENT(m_iterating_connections);
+-			for (auto const& b : p->download_queue())
+-			{
+-				if (b.timed_out || b.not_wanted) continue;
+-				if (b.block.piece_index != piece) continue;
+-				if (!blocks.empty()
+-					&& std::find(blocks.begin(), blocks.end(), b.block.block_index) == blocks.end())
+-					continue;
+-				m_picker->mark_as_downloading(b.block, p->peer_info_struct()
+-					, p->picker_options());
+-			}
+-			for (auto const& b : p->request_queue())
+-			{
+-				if (b.block.piece_index != piece) continue;
+-				if (!blocks.empty()
+-					&& std::find(blocks.begin(), blocks.end(), b.block.block_index) == blocks.end())
+-					continue;
+-				m_picker->mark_as_downloading(b.block, p->peer_info_struct()
+-					, p->picker_options());
+-			}
+-		}
++		// requests for this piece still queued with peers were made before it
++		// failed (piece_failed() bumped its failure generation): what they
++		// bring back is dropped on arrival, so they are not marked as
++		// downloading again. The piece stays empty until picked afresh.
+ 	}
+ 	catch (...) { handle_exception(); }
+ 

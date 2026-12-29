@@ -1,0 +1,25 @@
+[package]
+name = "voltget-uninstall"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet's uninstaller: native dialogs over the install engine. No WebView."
+publish = false
+
+[[bin]]
+name = "uninstall"
+path = "src/main.rs"
+
+[features]
+# A QA build: VoltGet's folders and hives in a sandbox (VOLTGET_SETUP_SANDBOX),
+# the machine part without UAC, as VoltGet Setup's `sandbox`. Never shipped:
+# scripts/build-setup.mjs refuses a setup or uninstaller built with it.
+sandbox = []
+
+[build-dependencies]
+voltget-versioninfo = { path = "../../../crates/voltget-versioninfo" }
+
+[dependencies]
+voltget-installer = { path = "../engine" }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }

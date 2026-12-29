@@ -1,0 +1,1791 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Options (windows/OptionsWindow.tsx, OptionsPanels.tsx, PlatformPanels.tsx,
+// QuotasPanel.tsx, TorrentOptions.tsx, CloudPanel.tsx): the search box and the
+// page list in groups on the left, the page on the right, the rule "Choices
+// apply at once…" and Close below. A page is a list of rows the shell builds
+// from the same settings and texts as the WebView2 panels; each row is one
+// block of the page's column as desktop.css lays it out (.opt-section,
+// .opt-title, .opt-help, .field, .check-row, .section-actions, .list-table,
+// .subform, …), with the space above it that the CSS gaps give it.
+//
+// Text uses "Inter Options": the same Inter Variable with its lines 2834/2048
+// em tall. A wrapped text (WTxt) is then given exactly the CSS line height
+// (`--lh` 1.4, 1.5 in ar/fa; `.opt-help` 1.42) per line, fractional as
+// Chromium's; Slint alone would round each text's height up to a pixel.
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, HRow, VCol, Txt, WTxt, WebScrollBar } from "widgets.slint";
+import "fonts/Inter-Options-latin.ttf";
+
+// The page list: 0 a page, 1 a group heading, 2 a search result, 3 a line of
+// text (no results, "more pages at a higher level"), 4 that line's link.
+export struct OptNav { kind: int, id: string, label: string, sub: string, active: bool }
+
+// One control, cell or run of text on a row's line (.input-row,
+// .section-actions, .lt-row, .inline-control). kind:
+//   0 text  1 select  2 input  3 textarea  4 button  5 checkbox with its label
+//   6 colour swatch  7 meter (.quota-bar with its line)  8 link button
+//   9 text with small lines under it  10 radio with its label
+// Width: `w` when > 0, else 110 px when `narrow`, else a share `fr` of the
+// line (at least `min-w`), else the rest of the line when `grow`, else its own.
+// `gap` is the space before it on the line.
+export struct OptCtl {
+    kind: int,
+    id: string,
+    text: string,
+    sub: string,
+    sub2: string,
+    value: string,
+    options: [string],
+    current: int,
+    checked: bool,
+    enabled: bool,
+    placeholder: string,
+    ltr: bool,
+    mono: bool,
+    secret: bool,
+    invalid: bool,
+    narrow: bool,
+    grow: bool,
+    w: length,
+    fr: float,
+    min-w: length,
+    gap: length,
+    bkind: int,
+    small: bool,
+    icon: string,
+    tone: int,
+    sub-tone: int,
+    weight: int,
+    rows: int,
+    fraction: float,
+    truncate: bool,
+    label: string,
+    // a button's `title` (a hint, UI Automation's HelpText), not its name
+    help: string,
+    readonly: bool,
+    swatch: color,
+}
+
+// One card of the Cloud page's services (.cloud-card): its mark (letters, or
+// WebDAV's icon), name, status chip, what it is, its facts, and a button or a note.
+export struct OptCard {
+    id: string,
+    mark: string,
+    webdav: bool,
+    name: string,
+    chip: string,
+    chip-tone: int,     // 0 none, 1 connected (a pill), 2 muted, 3 warn, 4 error
+    chat: bool,
+    kind-line: string,
+    facts: string,
+    note: string,
+    button: string,
+    primary: bool,
+    warn-border: bool,
+}
+
+// One block of the page. kind:
+//   0 .opt-title  1 .opt-help  2 a paragraph  3 .check-row (or a radio)
+//   4 .field (label and control; `pair`: two fields side by side)
+//   5 a line of controls (.input-row, .section-actions, a table's row)
+//   6 the line between sections  7 legend  8 .notice  9 pre.code-sample
+//   10 a .kv-table row  11 a <summary>  12 a list item  13 .lt-empty
+//   14 .adapter-group-head
+// `gap` is the space above it. `sub` / `tab`: the slice of a .subform / a
+// .list-table this row is (0 none, 1 first, 2 middle, 3 last, 4 the only one);
+// `hit`: the same for the outline of the section a search opened.
+export struct OptRow {
+    kind: int,
+    // a paragraph that is a p.opt-help (its lines --help-lh)
+    opt-help: bool,
+    key: string,
+    gap: length,
+    indent: length,
+    text: string,
+    bold: string,
+    help: string,
+    help-tone: int,
+    help2: string,
+    help2-tone: int,
+    error: string,
+    tone: int,
+    small: bool,
+    checked: bool,
+    enabled: bool,
+    radio: bool,
+    ctls: [OptCtl],
+    align: int,
+    pair: bool,
+    text-b: string,
+    help-b: string,
+    error-b: string,
+    ctls-b: [OptCtl],
+    sub: int,
+    tab: int,
+    head: bool,
+    dim: bool,
+    hit: int,
+    open: bool,
+    focus: bool,
+    // a section's title after another section: its box starts at the line 13 px above
+    after-rule: bool,
+    // the slice of a fieldset.rule-parts box
+    grp: int,
+    cards: [OptCard],
+    // a list item's marker ("1.", "•"), hung 1.4 em before its text
+    marker: string,
+}
+
+export struct OptDialog {
+    shown: bool,
+    tone: int,          // 0 info 1 warn 2 danger
+    title: string,
+    body: string,
+    detail: string,
+    buttons: [string],
+    kinds: [int],       // Btn kind per button: 0 secondary, 1 primary, 3 danger, 2 ghost
+    cancel: int,
+}
+
+export struct OptToast { id: int, kind: int, text: string }
+
+// Text colours by tone: text, --text-2, --text-3, ok, warn, error, accent text, disabled.
+global Tone {
+    pure public function of(t: int) -> color {
+        return t == 1 ? Theme.text-2 : t == 2 ? Theme.text-3 : t == 3 ? Theme.ok : t == 4 ? Theme.warn : t == 5 ? Theme.error : t == 6 ? Theme.accent-text : t == 7 ? Theme.text-disabled : Theme.text;
+    }
+}
+
+global Icons {
+    pure public function of(name: string) -> image {
+        return name == "copy" ? @image-url("icons/copy.svg") : name == "folder-open" ? @image-url("icons/folder-open.svg")
+            : name == "pencil" ? @image-url("icons/pencil.svg")
+            : name == "trash" ? @image-url("icons/trash-2.svg")
+            : name == "plus" ? @image-url("icons/plus.svg")
+            : name == "x" ? @image-url("icons/x.svg")
+            : name == "alert" ? @image-url("icons/alert-triangle.svg")
+            : name == "check" ? @image-url("icons/check.svg")
+            : @image-url("icons/info.svg");
+    }
+}
+
+// <input type="checkbox"> / "radio" as Chromium draws them with accent-color:
+// 15 px, 2 px corners (a circle), the tick or dot in #3b3b3b on the accent.
+export component OptBox inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> radio;
+    in property <bool> focused;
+    width: 15px;
+    height: 15px;
+    border-radius: radio ? 7.5px : 2px;
+    border-width: checked && enabled ? 0 : 1px;
+    border-color: !enabled ? (Theme.dark ? #555555 : #c6c6c6) : Theme.dark ? #858585 : #767676;
+    background: !enabled ? (checked ? (Theme.dark ? #757575 : #c6c6c6) : (Theme.dark ? #2b2b2b : #f4f4f4))
+        : checked ? Theme.accent : Theme.dark ? #3b3b3b : #ffffff;
+    if checked && !radio: Path {
+        width: 15px;
+        height: 15px;
+        viewbox-width: 15;
+        viewbox-height: 15;
+        commands: "M 3.6 8.1 L 6.2 10.6 L 11.6 4.4";
+        stroke: #3b3b3b;
+        stroke-width: 2px;
+        fill: transparent;
+    }
+    // Chromium's checked radio: a 1 px ring of the accent, 2 px of #3b3b3b, a 9 px accent centre
+    if checked && radio: Rectangle {
+        width: 13px;
+        height: 13px;
+        border-radius: 6.5px;
+        background: #3b3b3b;
+        Rectangle {
+            width: 9px;
+            height: 9px;
+            border-radius: 4.5px;
+            background: root.background;
+        }
+    }
+    if focused: Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: radio ? (parent.width + 4px) / 2 : 4px;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+}
+
+// <textarea class="input">: `rows` lines of 1.45 × 13 px inside 8 px padding.
+component OptArea inherits Rectangle {
+    in-out property <string> text;
+    in property <string> sync;
+    changed sync => { root.text = sync; }
+    in property <int> focus-req;
+    changed focus-req => { if (focus-req > 0) { ti.focus(); } }
+    in property <string> placeholder;
+    in property <int> rows: 3;
+    in property <bool> enabled: true;
+    in property <bool> mono;
+    in property <bool> ltr: true;
+    in property <bool> invalid;
+    in property <string> label;
+    out property <bool> has-focus: ti.has-focus;
+    callback edited(string);
+    // .input textarea: `rows` lines of 1.45 em in its own font (.mono: 12 px), 8 px padding, 1 px border
+    height: rows * (mono ? Theme.fs-sm : Theme.fs) * 1.45 + 2 * Theme.s2 + 2px;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: invalid ? Theme.error : ti.has-focus ? Theme.focus : Theme.border-strong;
+    background: Theme.input;
+    forward-focus: ti;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: ti.text;
+    accessible-action-set-value(v) => { ti.text = v; root.text = v; root.edited(v); }
+    // .input:focus / .search:focus-within: the 1 px border in --focus and `box-shadow: 0 0 0 1px var(--focus)`, a
+    // second pixel outside the box
+    if ti.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+    // the lines clipped at the box's edge (the box itself does not clip: its focus ring is outside it)
+    Rectangle {
+        clip: true;
+        ti := TextInput {
+            x: Theme.s2 + 1px;
+            y: Theme.s2 + 1px;
+            width: parent.width - 2 * Theme.s2 - 2px;
+            height: parent.height - 2 * Theme.s2 - 2px;
+            text <=> root.text;
+            enabled: root.enabled;
+            single-line: false;
+            wrap: word-wrap;
+            font-size: mono ? Theme.fs-sm : Theme.fs;
+            font-family: mono ? Theme.mono : "";
+            color: enabled ? Theme.text : Theme.text-disabled;
+            horizontal-alignment: I18n.rtl && !ltr ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+            selection-background-color: Theme.accent.transparentize(0.55);
+            selection-foreground-color: Theme.text;
+            accessible-role: none;
+            edited => { root.edited(self.text); }
+            Txt {
+                visible: ti.text == "";
+                text: root.placeholder;
+                // Chromium's own ::placeholder colour (only .search inputs set theirs)
+                color: Theme.placeholder;
+                font-size: ti.font-size;
+                width: parent.width;
+                horizontal-alignment: ti.horizontal-alignment;
+            }
+        }
+    }
+}
+
+// The height of the window the rows are shown in, for a list that opens inside it (OptSelect). The window
+// says it (OptionsWindow); where no window does, a list is as tall as its choices, as it always was.
+global OptView {
+    in-out property <length> win-h: 100000px;
+}
+
+// Options' <select>: widgets.slint's Select, with a list that fits its window. Round 98 (O5): a list is
+// drawn inside its window and cut at the window's edge, one 28 px row a choice with no scrolling, so the
+// 26 languages (734 px) ran off the bottom of the 554 px Options window and the last six (Tiếng Việt to
+// 繁體中文) could not be clicked. Here the list is never taller than the window less 4 px at each edge; a
+// longer one scrolls (the wheel, or the bar at its end) and opens with the current choice in view.
+component OptSelect inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current: 0;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <length> font-size: Theme.fs;
+    in property <length> h: Theme.control-h;
+    // the owner holds the choice: a pick is only reported, and the owner's
+    // value comes back through `current`
+    in property <bool> controlled;
+    in property <int> focus-req;
+    changed focus-req => { if (focus-req > 0) { fs.focus(); } }
+    out property <bool> has-focus: fs.has-focus;
+    callback chosen(int);
+    function pick(i: int) { if (!controlled) { current = i; } root.chosen(i); }
+    // the list: 3 px inside its border, a row of the menu's height and 2 px a choice
+    property <length> row-h: Theme.menu-item-h + 2px;
+    property <length> list-content-h: options.length * row-h + 6px;
+    property <length> list-h: min(list-content-h, max(row-h + 6px, OptView.win-h - 8px));
+    height: h;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: fs.has-focus ? Theme.focus : Theme.border-strong;
+    // .input:focus / .search:focus-within: the 1 px border in --focus and `box-shadow: 0 0 0 1px var(--focus)`, a
+    // second pixel outside the box
+    if fs.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+    background: ta.has-hover && enabled ? Theme.hover.mix(Theme.input, 0.5) : Theme.input;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: options[current];
+    accessible-enabled: enabled;
+    accessible-expandable: true;
+    accessible-expanded: false;
+    accessible-action-expand => { popup.show(); }
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow && current < options.length - 1) { root.pick(current + 1); return accept; }
+            if (e.text == Key.UpArrow && current > 0) { root.pick(current - 1); return accept; }
+            if (e.text == " " || e.text == "\n") { popup.show(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { fs.focus(); popup.show(); }
+    }
+    HRow {
+        pad-start: Theme.s2 + 4px;
+        pad-end: 8px;
+        spacing: 6px;
+        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -1000 : 0;
+            text: options[current];
+            vertical-alignment: center;
+            font-size: root.font-size;
+            // .input keeps --text when disabled
+            color: Theme.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+            alignment: center;
+            Icon { source: @image-url("icons/chevron-down.svg"); size: 14px; tint: enabled ? Theme.text : Theme.text-disabled; }
+        }
+    }
+    popup := PopupWindow {
+        x: I18n.rtl ? root.width - self.width : 0;
+        y: root.height + 2px;
+        width: max(root.width, 160px);
+        height: root.list-h;
+        // a press on the list's bar or between two rows keeps the list; a pick closes it
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        list := Rectangle {
+            // how far the list is scrolled; it opens with the current choice in the middle of its view
+            property <length> range: max(0px, root.list-content-h - root.list-h);
+            property <length> scroll;
+            init => { self.scroll = clamp((root.current + 0.5) * root.row-h + 3px - root.list-h / 2, 0px, self.range); }
+            background: Theme.raised;
+            border-radius: Theme.r2;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: Theme.shadow;
+            TouchArea {
+                scroll-event(e) => {
+                    if (list.range <= 0) { return reject; }
+                    list.scroll = clamp(list.scroll - e.delta-y * 100 / 60, 0px, list.range);
+                    return accept;
+                }
+                // the rows clipped inside the border
+                Rectangle {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    clip: true;
+                    VerticalLayout {
+                        x: I18n.rtl && list.range > 0 ? 12px : 0;
+                        y: -list.scroll;
+                        width: parent.width - (list.range > 0 ? 12px : 0);
+                        height: root.list-content-h - 2px;
+                        padding: 2px;
+                        for o[i] in options: Rectangle {
+                            height: root.row-h;
+                            border-radius: Theme.r1;
+                            background: oi.has-hover ? Theme.selected : i == current ? Theme.hover : transparent;
+                            accessible-role: list-item;
+                            accessible-label: o;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: i == current;
+                            accessible-action-default => { root.pick(i); popup.close(); }
+                            oi := TouchArea { clicked => { root.pick(i); popup.close(); } }
+                            Text { horizontal-alignment: I18n.align-start; accessible-role: none; x: I18n.rtl ? parent.width - self.width - Theme.s2 : Theme.s2; text: o; vertical-alignment: center; height: parent.height; font-size: root.font-size; color: Theme.text; }
+                        }
+                    }
+                }
+            }
+            if list.range > 0: WebScrollBar {
+                x: I18n.rtl ? 1px : parent.width - 13px;
+                y: 1px;
+                height: parent.height - 2px;
+                view-h: root.list-h;
+                content-h: root.list-content-h;
+                scroll <=> list.scroll;
+            }
+        }
+    }
+}
+
+// CSS grid's "find the size of an fr" for a line whose cells are minmax(min, fr)
+// tracks (.grid-quotas, the rules and providers tables): `free` is the line's
+// width less its other cells and every gap; a track whose minimum is more than
+// its share keeps its minimum and the rest share what is left. The shell answers.
+export global OptGrid {
+    pure callback fr-unit([OptCtl], length) -> length;
+}
+
+// One control of a line: the space before it, then the control.
+component CtlView inherits HorizontalLayout {
+    in property <OptCtl> c;
+    in property <int> focus-req;
+    callback act(string, string);
+    callback focused(length, length);
+    // a control on a wrapped line of its own: no space before it
+    in property <bool> no-gap;
+    property <length> gp: no-gap ? 0 : c.gap;
+    property <bool> fixed: c.w > 0 || c.narrow;
+    property <length> fixed-w: c.w > 0 ? c.w : 110px;
+    property <bool> stretchy: c.fr > 0 || c.grow;
+    // the line's fr size (OptGrid), when its tracks have minimums: this share is then fixed
+    in property <length> fr-unit;
+    // measuring the line's other cells: a share counts its gap only
+    in property <bool> gaps-only;
+    property <bool> share: c.fr > 0 && (fr-unit > 0 || gaps-only);
+    property <length> share-w: gaps-only ? gp : gp + max(c.min-w, c.fr * fr-unit);
+    horizontal-stretch: share ? 0 : c.fr > 0 ? c.fr : c.grow ? 1 : 0;
+    spacing: 0;
+    // a share of the line starts from nothing (CSS minmax(0, fr)) and takes at least
+    // min-w; a fixed control is its width; any other is as wide as it is, no wider
+    preferred-width: share ? share-w : gp + (stretchy ? 0 : fixed ? fixed-w : box.preferred-width);
+    min-width: share ? share-w : gp + (c.fr > 0 ? c.min-w : c.grow ? 40px : fixed ? fixed-w : box.min-width);
+    max-width: share ? share-w : stretchy ? 100000px : gp + (fixed ? fixed-w : box.preferred-width);
+    Rectangle { layout-order: I18n.rtl ? 1 : -1; width: gp; }
+    box := VerticalLayout { layout-order: I18n.rtl ? -1 : 1;
+        alignment: center;
+        horizontal-stretch: 1;
+        // `rows` -2 on a text: an .event-list item beside icon-only small buttons (align-items:
+        // baseline): such a button's baseline is its 16 px icon's foot, 21 px down its 26 px
+        if c.kind == 0 && c.sub == "" && c.rows == -2: VerticalLayout {
+            // one line (the name is truncated): its baseline from the font alone, not from its laid-out width
+            property <length> one-h: bt.font-size * Theme.lh;
+            property <length> base: (one-h - bt.line) / 2 + bt.font-metrics.ascent;
+            padding-top: max(0px, 21px - base);
+            padding-bottom: max(0px, 26px - self.padding-top - one-h);
+            bt := WTxt {
+                text: c.text;
+                color: Tone.of(c.tone);
+                font-size: c.small ? Theme.fs-sm : Theme.fs;
+                font-weight: c.weight > 0 ? c.weight : 400;
+                horizontal-alignment: I18n.align-start;
+                overflow: elide;
+                wrap: c.truncate ? no-wrap : word-wrap;
+            }
+        }
+        // `rows` -1 on a text: .field-value, the line as tall as a control
+        if c.kind == 0 && c.sub == "" && c.rows != -2: WTxt {
+            height: c.rows < 0 ? Theme.control-h : self.css-h;
+            vertical-alignment: center;
+            text: c.text;
+            color: Tone.of(c.tone);
+            font-size: c.small ? Theme.fs-sm : Theme.fs;
+            font-weight: c.weight > 0 ? c.weight : 400;
+            font-family: c.mono ? Theme.mono : "";
+            horizontal-alignment: !c.ltr ? I18n.align-start : I18n.rtl-text(c.text) ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+            overflow: elide;
+            wrap: c.truncate ? no-wrap : word-wrap;
+        }
+        // the text and a small one after it on its line (a name and " · 4 downloads")
+        if c.kind == 0 && c.sub != "": HRow {
+            spacing: 0;
+            Txt { layout-order: I18n.rtl ? -1000 : 0; text: c.text; color: Tone.of(c.tone); font-weight: c.weight > 0 ? c.weight : 400; overflow: elide; vertical-alignment: center; }
+            // `small`: a bare <small> (the browser's `smaller`, 13 px / 1.2); else .small (12 px)
+            Txt { layout-order: I18n.rtl ? -2000 : 0; text: c.sub; color: Tone.of(c.sub-tone); font-size: c.small ? Theme.fs / 1.2 : Theme.fs-sm; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+        if c.kind == 1: OptSelect {
+            controlled: true;
+            options: c.options;
+            current: c.current;
+            label: c.label != "" ? c.label : c.text;
+            enabled: c.enabled;
+            focus-req: root.focus-req;
+            chosen(i) => { root.act(c.id, "" + i); }
+            changed has-focus => { if (self.has-focus) { root.focused(0, self.height); } }
+        }
+        if c.kind == 2: Field {
+            text: c.value;
+            sync: c.value;
+            placeholder: c.placeholder;
+            label: c.label;
+            enabled: c.enabled;
+            invalid: c.invalid;
+            ltr: c.ltr;
+            mono: c.mono;
+            input-type: c.secret ? InputType.password : InputType.text;
+            read-only: c.readonly;
+            focus-req: root.focus-req;
+            edited(v) => { root.act(c.id, "edit:" + v); }
+            accepted(v) => { root.act(c.id, "accept:" + v); }
+            changed has-focus => {
+                if (self.has-focus) { root.focused(0, self.height); } else { root.act(c.id, "blur:" + self.text); }
+            }
+        }
+        if c.kind == 3: OptArea {
+            text: c.value;
+            sync: c.value;
+            placeholder: c.placeholder;
+            rows: c.rows > 0 ? c.rows : 3;
+            enabled: c.enabled;
+            mono: c.mono;
+            ltr: c.ltr;
+            invalid: c.invalid;
+            label: c.label;
+            focus-req: root.focus-req;
+            edited(v) => { root.act(c.id, "edit:" + v); }
+            changed has-focus => {
+                if (self.has-focus) { root.focused(0, self.height); } else { root.act(c.id, "blur:" + self.text); }
+            }
+        }
+        if c.kind == 4: Btn {
+            text: c.text;
+            label: c.label != "" ? c.label : c.text;
+            help: c.help;
+            kind: c.bkind;
+            small: c.small;
+            enabled: c.enabled;
+            has-icon: c.icon != "";
+            icon: Icons.of(c.icon);
+            icon-size: 16px;
+            // a grid's cell stretches what is in it (a button in a .field-pair); else as wide as it is
+            min-width: c.text == "" ? 26px : 0;
+            max-width: c.text == "" ? 26px : (c.fr > 0 || c.grow) ? 100000px : self.preferred-width;
+            focus-req: root.focus-req;
+            clicked => { root.act(c.id, "click"); }
+            changed has-focus => { if (self.has-focus) { root.focused(0, self.height); } }
+        }
+        if c.kind == 5 || c.kind == 10: cb := Rectangle {
+            height: max(22px, cl.preferred-height);
+            // the keyboard is on the box; flipped to give it the keyboard
+            property <bool> kb;
+            property <bool> want;
+            // the focus scope is the accessible element (the role is a constant: one for each), so the focus
+            // UI Automation reports is this checkbox or radio: Slint reports the nearest accessible ancestor
+            if c.kind == 5: FocusScope {
+                accessible-role: checkbox;
+                accessible-label: c.label != "" ? c.label : c.text;
+                accessible-checkable: true;
+                accessible-checked: c.checked;
+                accessible-enabled: c.enabled;
+                accessible-action-default => { if (c.enabled) { root.act(c.id, c.checked ? "0" : "1"); } }
+                enabled: c.enabled;
+                property <bool> w: cb.want;
+                changed w => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == " ") { root.act(c.id, c.checked ? "0" : "1"); return accept; }
+                    return reject;
+                }
+                changed has-focus => { cb.kb = self.has-focus; if (self.has-focus) { root.focused(0, cb.height); } }
+            }
+            if c.kind == 10: FocusScope {
+                accessible-role: radio-button;
+                accessible-label: c.label != "" ? c.label : c.text;
+                accessible-checkable: true;
+                accessible-checked: c.checked;
+                accessible-enabled: c.enabled;
+                accessible-action-default => { if (c.enabled) { root.act(c.id, c.value); } }
+                enabled: c.enabled;
+                property <bool> w: cb.want;
+                changed w => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == " ") { root.act(c.id, c.value); return accept; }
+                    return reject;
+                }
+                changed has-focus => { cb.kb = self.has-focus; if (self.has-focus) { root.focused(0, cb.height); } }
+            }
+            TouchArea { enabled: c.enabled; clicked => { cb.want = !cb.want; root.act(c.id, c.kind == 10 ? c.value : c.checked ? "0" : "1"); } }
+            cl := HRow {
+                spacing: c.text != "" ? 8px : 0;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center;
+                    OptBox { checked: c.checked; enabled: c.enabled; radio: c.kind == 10; focused: cb.kb; }
+                }
+                if c.text != "": Txt { layout-order: I18n.rtl ? -2000 : 0;
+                    text: c.text; vertical-alignment: center;
+                    font-size: c.small ? Theme.fs-sm : Theme.fs;
+                    color: Tone.of(c.tone);
+                }
+            }
+        }
+        // Linux (no colour dialog): the colour only, drawn the same, not a button (`enabled` false)
+        if c.kind == 6 && !c.enabled: Rectangle {
+            width: 28px;
+            height: 22px;
+            border-radius: Theme.r1;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: none;
+            Rectangle { x: 4px; y: 3px; width: parent.width - 8px; height: parent.height - 6px; background: c.swatch; border-width: 1px; border-color: #00000033; }
+        }
+        if c.kind == 6 && c.enabled: Rectangle {
+            // .tag-list input[type=color]: 28 x 22, a 1 px border, --r1, the colour inside
+            width: 28px;
+            height: 22px;
+            border-radius: Theme.r1;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: button;
+            accessible-label: c.label;
+            accessible-value: c.value;
+            accessible-action-default => { root.act(c.id, "color"); }
+            Rectangle { x: 4px; y: 3px; width: parent.width - 8px; height: parent.height - 6px; background: c.swatch; border-width: 1px; border-color: #00000033; }
+            TouchArea { clicked => { root.act(c.id, "color"); } }
+        }
+        if c.kind == 7: VerticalLayout {
+            // .quota-bar (6 px; 2 px above, 3 below) and its small line
+            padding-top: 2px;
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.border-strong;
+                clip: true;
+                // round 98 (O15): filled from the line's start, the right end under dir=rtl (.quota-fill is a block
+                // of `width: N%` in a right-to-left cell); it filled from the left in Arabic and Persian too
+                Rectangle { x: I18n.rtl ? parent.width - self.width : 0; width: parent.width * clamp(c.fraction, 0, 1); background: c.tone == 4 ? Theme.warn : Theme.accent; }
+            }
+            Rectangle { height: 3px; }
+            // The line and its suffix are one inline run of 12 px words in the reference, on line
+            // boxes of 18.8 px (the cell's 13 px strut around them), broken as one text wherever
+            // its words fall: drawn as the whole run in the suffix's colour, and the line's own
+            // words over it in theirs (the run breaks greedily, so they lie where the run has them)
+            property <float> run-lh: 18.8 / 12;
+            Rectangle {
+                height: mrun.css-h;
+                mrun := Text {
+                    // a plain Text, so `none` drops it from the accessibility tree; its lines counted as WTxt does
+                    property <length> one: self.font-metrics.ascent - self.font-metrics.descent;
+                    property <length> css-h: max(1, round(self.preferred-height / max(1px, one))) * Theme.fs-sm * run-lh;
+                    height: css-h;
+                    horizontal-alignment: I18n.align-start;
+                    accessible-role: none;
+                    x: 0; y: 0; width: parent.width; text: c.text + c.sub; font-size: Theme.fs-sm; color: c.sub == "" ? transparent : Tone.of(c.sub-tone); wrap: word-wrap; }
+                WTxt { x: 0; y: 0; width: parent.width; css-lh: run-lh; text: c.text; font-size: Theme.fs-sm; color: Theme.text; wrap: word-wrap; }
+                if c.sub != "": Rectangle { x: 0; y: 0; width: 0; height: 0; accessible-role: text; accessible-label: c.label; }
+            }
+        }
+        if c.kind == 8: Rectangle {
+            // .link-button.small
+            width: lt.preferred-width;
+            height: lt.preferred-height;
+            accessible-role: button;
+            accessible-label: c.text;
+            forward-focus: lfs;
+            lfs := FocusScope {
+                key-pressed(e) => { if (e.text == " " || e.text == "\n") { root.act(c.id, "click"); return accept; } return reject; }
+                changed has-focus => { if (self.has-focus) { root.focused(0, parent.height); } }
+            }
+            lta := TouchArea { clicked => { root.act(c.id, "click"); } }
+            lt := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: c.text; font-size: c.small ? Theme.fs-sm : Theme.fs; color: Theme.accent-text; }
+            Rectangle { y: lt.height - 1px; height: 1px; background: lta.has-hover ? Theme.accent-text : transparent; }
+            if lfs.has-focus: Rectangle { border-width: 2px; border-color: Theme.focus; border-radius: 2px; }
+        }
+        if c.kind == 9: VerticalLayout {
+            // each as tall as its lines at its own width (a layout in a line measures it unbounded)
+            WTxt { text: c.text; color: Tone.of(c.tone); font-size: c.small ? Theme.fs-sm : Theme.fs; wrap: word-wrap; }
+            // a bare <small>: the browser's `font-size: smaller` (13 px / 1.2)
+            if c.sub != "": WTxt { text: c.sub; color: Tone.of(c.sub-tone); font-size: Theme.fs / 1.2; wrap: word-wrap; }
+            if c.sub2 != "": WTxt { text: c.sub2; color: Theme.text-2; font-size: Theme.fs / 1.2; wrap: word-wrap; }
+        }
+    }
+}
+
+// A line of controls in reading order. `line-align`: 0 start, 1 end, 2 stretch.
+component CtlLine inherits HRow {
+    in property <[OptCtl]> ctls;
+    in property <int> line-align;
+    in property <int> focus-req;
+    in property <length> fr-unit;
+    callback act(string, string);
+    callback focused(length, length);
+    spacing: 0;
+    align: line-align == 0 ? LayoutAlignment.start : line-align == 1 ? LayoutAlignment.end : LayoutAlignment.stretch;
+    for c[i] in ctls: CtlView {
+        layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+        c: c;
+        fr-unit: root.fr-unit;
+        focus-req: i == 0 ? root.focus-req : 0;
+        act(id, v) => { root.act(id, v); }
+        focused(y, h) => { root.focused(y, h); }
+    }
+    // a stretched line takes its column's whole width even when its controls are
+    // narrow, so the help under it wraps at the column's edge, not the control's
+    if line-align == 2: Rectangle {
+        layout-order: I18n.rtl ? -1000 * (root.ctls.length + 1) : 0;
+        horizontal-stretch: 0.000001;
+    }
+}
+
+// .field: the label in its column (30 %, at least 120 px; 40 % and 80 px in a
+// .field-pair), then the control's line with its help and error under it.
+component FieldBlock inherits HRow {
+    in property <string> label;
+    in property <[OptCtl]> ctls;
+    // a second line in the control's column (a refusal said under the box, the buttons of a group)
+    in property <[OptCtl]> ctls2;
+    in property <int> align2;
+    in property <string> help;
+    in property <string> error;
+    in property <bool> in-pair;
+    in property <int> focus-req;
+    callback act(string, string);
+    callback focused(length, length);
+    spacing: Theme.s3;
+    property <length> label-col: in-pair ? max(80px, self.width * 0.4) : max(120px, self.width * 0.3);
+    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+        width: root.label-col;
+        alignment: start;
+        padding-top: (Theme.control-h - Theme.fs * Theme.lh) / 2;
+        WTxt { text: root.label; color: Theme.text-2; wrap: word-wrap; }
+    }
+    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 0;
+        CtlLine { ctls: root.ctls; line-align: 2; focus-req: root.focus-req; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(y, h); } }
+        // a textarea is inline-block in .field-control: it sits on the line's baseline, and the
+        // line box's strut (13 px, line-height 1.4) leaves its descent, 4.2 px, below it
+        if root.ctls.length == 1 && root.ctls[0].kind == 3: Rectangle { height: 4.2px; }
+        if root.ctls2.length > 0: CtlLine { ctls: root.ctls2; line-align: root.align2; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(y, h); } }
+        // .field-help: 2 px above; .field-error right under
+        if root.help != "": VerticalLayout { padding-top: 2px; WTxt { text: root.help; color: Theme.text-3; font-size: Theme.fs-sm; wrap: word-wrap; } }
+        if root.error != "": WTxt { text: root.error; color: Theme.error; wrap: word-wrap; }
+    }
+}
+
+// ProviderMark: VoltGet's WebDAV icon, or a lettermark (6 px corners, 700, --text-2).
+component ProviderMark inherits Rectangle {
+    in property <string> letters;
+    in property <bool> webdav;
+    in property <length> size: 20px;
+    width: size;
+    height: size;
+    border-radius: webdav ? 0 : 6px;
+    border-width: webdav ? 0 : 1px;
+    border-color: Theme.border-strong;
+    background: webdav ? transparent : Theme.surface;
+    if !webdav: Text {
+        text: letters;
+        font-size: letters.character-count > 1 ? size * 0.38 : size * 0.5;
+        font-weight: 700;
+        color: Theme.text-2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        letter-spacing: -0.02 * self.font-size;
+    }
+    if webdav: Path {
+        width: size;
+        height: size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 7.4 14.6 L 17.3 14.6 A 3.7 3.7 0 0 0 17.8 7.23 A 5.3 5.3 0 0 0 7.4 6.1 A 4.25 4.25 0 0 0 7.4 14.6 Z";
+        fill: #2563EB;
+    }
+    if webdav: Rectangle { x: size * 8.6 / 24; y: size * 7.3 / 24; width: size * 6.8 / 24; height: size * 2.5 / 24; border-radius: size * 0.7 / 24; background: #ffffff; }
+    if webdav: Rectangle { x: size * 8.6 / 24; y: size * 10.5 / 24; width: size * 6.8 / 24; height: size * 2.5 / 24; border-radius: size * 0.7 / 24; background: #ffffff; }
+    if webdav: Path {
+        width: size;
+        height: size;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M 12 14.6 L 12 18.2 M 5.6 19.6 L 18.4 19.6";
+        stroke: #0891B2;
+        stroke-width: size * 1.7 / 24;
+    }
+    for cx in [5.6, 12, 18.4]: Rectangle { x: size * (cx - 1.55) / 24; y: size * (19.6 - 1.55) / 24; width: size * 3.1 / 24; height: self.width; border-radius: self.width / 2; background: #0891B2; visible: root.webdav; }
+}
+
+// .cloud-card: 8 x 12 px padding, a 1 px border, --r2, --surface; its parts 4 px apart; the button at the bottom
+component CloudCard inherits Rectangle {
+    in property <OptCard> k;
+    callback act(string, string);
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: k.warn-border ? Theme.warn : Theme.border;
+    background: Theme.surface;
+    // .cloud-card-head is a flex line: the name and the status as wide as their words, and when
+    // together they do not fit, each gives up room in proportion to its width (flex-shrink 1)
+    mn := Text { visible: false; accessible-role: none; text: k.name; font-weight: 700; wrap: word-wrap; }
+    mc := Text { visible: false; accessible-role: none; text: k.chip; font-weight: 600; font-size: k.chip-tone == 1 ? Theme.fs-sm : Theme.fs; wrap: word-wrap; }
+    property <length> nw: mn.preferred-width;
+    property <length> cw: k.chip == "" ? 0 : 16px + 4px + mc.preferred-width;
+    property <length> avail: self.width - 2 * Theme.s3 - 2px - 20px - (k.chip == "" ? 1 : 2) * Theme.s1;
+    property <length> over: max(0px, nw + cw - avail);
+    // each never below its longest word (a flex item's min-content)
+    property <length> name-w: max(mn.min-width, nw - (nw + cw > 0 ? over * (nw / (nw + cw)) : 0px));
+    // (when the name is held at its longest word, the status takes what is left)
+    property <length> chip-w: over > 0 ? max(mc.min-width, avail - name-w - 20px) : cw - 20px;
+    // .cloud-card: 8 × 12 px padding inside its 1 px border, 4 px between its lines; a card
+    // without a button keeps its lines at the top of the grid row's height
+    VerticalLayout {
+        alignment: k.button == "" ? LayoutAlignment.start : LayoutAlignment.stretch;
+        padding-top: Theme.s2 + 1px;
+        padding-bottom: Theme.s2 + 1px;
+        padding-left: Theme.s3 + 1px;
+        padding-right: Theme.s3 + 1px;
+        spacing: Theme.s1;
+        HRow {
+            spacing: Theme.s1;
+            align: start;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; ProviderMark { letters: k.mark; webdav: k.webdav; } }
+            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                alignment: center;
+                WTxt { width: root.name-w; text: k.name; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+            }
+            if k.chip != "": HRow { layout-order: I18n.rtl ? -3000 : 0;
+                spacing: 4px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    Icon {
+                        source: k.chip-tone == 1 ? @image-url("icons/check-circle-2.svg") : k.chip-tone == 3 ? @image-url("icons/key-round.svg") : k.chip-tone == 4 ? @image-url("icons/x-circle.svg") : @image-url("icons/cloud-off.svg");
+                        size: 16px;
+                        tint: k.chip-tone == 1 ? Theme.ok : k.chip-tone == 3 ? Theme.warn : k.chip-tone == 4 ? Theme.error : Theme.text-2;
+                    }
+                }
+                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                    alignment: center;
+                    WTxt { width: root.chip-w; text: k.chip; font-weight: 600; font-size: k.chip-tone == 1 ? Theme.fs-sm : Theme.fs; color: k.chip-tone == 1 ? Theme.text : k.chip-tone == 3 ? Theme.warn : k.chip-tone == 4 ? Theme.error : Theme.text-2; wrap: word-wrap; }
+                }
+            }
+        }
+        // the chat line's icon is an inline svg on the text's baseline: 16 px above it where the
+        // line's own text rises 14 px, so the line is 2 px taller and its words 2 px lower
+        HRow {
+            spacing: 4px;
+            if k.chat: VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: start; Icon { source: @image-url("icons/message-circle.svg"); size: 16px; tint: Theme.text-2; } }
+            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                horizontal-stretch: 1;
+                padding-top: k.chat ? 2px : 0px;
+                WTxt { text: k.kind-line; color: Theme.text-2; wrap: word-wrap; }
+            }
+        }
+        if k.facts != "": WTxt { text: k.facts; font-size: Theme.fs-sm; color: Theme.text-2; wrap: word-wrap; }
+        if k.note != "": WTxt { text: k.note; color: Theme.text-2; wrap: word-wrap; }
+        // `.cloud-card .btn { margin-block-start: auto }`: the button at the card's foot, with only
+        // the card's 4 px gap above it
+        if k.button != "": VerticalLayout {
+            vertical-stretch: 1;
+            alignment: end;
+            HRow {
+                align: start;
+                Btn { layout-order: I18n.rtl ? -1000 : 0; text: k.button; small: true; kind: k.primary ? 1 : 0; has-icon: true; icon: @image-url("icons/plus.svg"); icon-size: 16px; clicked => { root.act(k.id, "click"); } }
+            }
+        }
+    }
+}
+
+export component OptRowView inherits Rectangle {
+    in property <OptRow> r;
+    in property <int> focus-req;
+    in property <int> reveal-req;
+    in property <bool> reveal-me;
+    callback act(string, string);
+    callback focused(length, length);
+    callback revealed(length);
+    changed reveal-req => { if (reveal-me) { root.revealed(self.y); } }
+    property <int> my-req: r.focus ? focus-req : 0;
+    changed my-req => { if (my-req > 0 && (r.kind == 3)) { kfs-proxy = !kfs-proxy; } }
+    property <bool> kfs-proxy;
+    // the frames' insets: a .subform's border and padding, a table's border and cell padding
+    property <length> sub-in: (r.sub != 0 ? 13px : 0) + (r.grp != 0 ? 13px : 0);
+    property <length> tab-in: r.tab != 0 ? 13px : 0;
+    property <length> top-extra: (r.sub == 1 || r.sub == 4 ? 13px : 0) + (r.grp == 1 || r.grp == 4 ? 9px : 0) + (r.tab != 0 ? 1px : 0);
+    property <length> bottom-extra: (r.sub == 3 || r.sub == 4 ? 13px : 0) + (r.grp == 3 || r.grp == 4 ? 13px : 0) + (r.tab == 3 || r.tab == 4 ? 1px : 0);
+    // the subform's box: below the gap of its first row, above the gap of the row after its last
+    if r.sub != 0: Rectangle {
+        y: r.sub == 1 || r.sub == 4 ? r.gap : 0;
+        height: parent.height - self.y;
+        clip: true;
+        Rectangle {
+            y: r.sub == 1 || r.sub == 4 ? 0 : -20px;
+            height: parent.height - self.y + (r.sub == 1 || r.sub == 2 ? 20px : 0);
+            border-radius: Theme.r2;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.panel;
+        }
+    }
+    // fieldset.rule-parts: a bordered box inside the subform, 12 px in from its border
+    if r.grp != 0: Rectangle {
+        x: r.sub != 0 ? 13px : 0;
+        width: parent.width - 2 * (r.sub != 0 ? 13px : 0);
+        y: r.grp == 1 || r.grp == 4 ? r.gap : 0;
+        height: parent.height - self.y - (r.sub == 3 || r.sub == 4 ? 13px : 0);
+        clip: true;
+        Rectangle {
+            y: r.grp == 1 || r.grp == 4 ? 0 : -20px;
+            height: parent.height - self.y + (r.grp == 1 || r.grp == 2 ? 20px : 0);
+            border-radius: Theme.r1;
+            border-width: 1px;
+            border-color: Theme.border;
+        }
+    }
+    // the table's box, its head's background, and the line above every row but its first
+    if r.tab != 0: Rectangle {
+        x: root.sub-in;
+        width: parent.width - 2 * root.sub-in;
+        y: r.tab == 1 || r.tab == 4 ? r.gap + (r.sub == 1 || r.sub == 4 ? 13px : 0) : 0;
+        height: parent.height - self.y - (r.sub == 3 || r.sub == 4 ? 13px : 0);
+        clip: true;
+        Rectangle {
+            y: r.tab == 1 || r.tab == 4 ? 0 : -20px;
+            height: parent.height - self.y + (r.tab == 1 || r.tab == 2 ? 20px : 0);
+            border-radius: Theme.r1;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+        }
+        if r.head: Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 1px;
+            background: Theme.panel;
+        }
+        if r.tab == 2 || r.tab == 3: Rectangle { x: 1px; y: 0; width: parent.width - 2px; height: 1px; background: Theme.border; }
+    }
+    // a search hit's outline: 2 px, 4 px outside the section
+    if r.hit != 0: Rectangle {
+        x: -6px;
+        width: parent.width + 12px;
+        y: r.hit == 1 || r.hit == 4 ? r.gap - 6px - (r.after-rule ? 13px : 0) : 0;
+        height: parent.height - self.y + (r.hit == 3 || r.hit == 4 ? 6px : 0);
+        clip: true;
+        Rectangle {
+            y: r.hit == 1 || r.hit == 4 ? 0 : -20px;
+            height: parent.height - self.y + (r.hit == 1 || r.hit == 2 ? 20px : 0);
+            border-radius: Theme.r1 + 2px;
+            border-width: 2px;
+            border-color: Theme.focus;
+        }
+    }
+    VCol {
+        padding-top: r.gap + root.top-extra;
+        padding-bottom: root.bottom-extra;
+        pad-start: root.sub-in + root.tab-in + r.indent;
+        pad-end: root.sub-in + root.tab-in;
+        if r.kind == 0: WTxt { text: r.text; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+        if r.kind == 1: WTxt { css-lh: Theme.help-lh; text: r.text; font-size: Theme.fs-sm; color: Tone.of(r.tone > 0 ? r.tone : 1); wrap: word-wrap; }
+        // p.opt-help with a .link-button after its words, one inline run: the button kept whole (an
+        // inline-block) after the last word when it fits on that line, else at the next line's start
+        if r.kind == 2 && r.ctls.length == 1 && r.ctls[0].kind == 8: ir := Rectangle {
+            property <length> pfs: r.small ? Theme.fs-sm : Theme.fs;
+            property <float> plh: r.opt-help ? Theme.help-lh : Theme.lh;
+            property <length> end-x;
+            property <length> end-y;
+            height: pall.css-h;
+            pt := WTxt { x: 0; y: 0; width: parent.width; css-lh: ir.plh; text: r.text; font-size: ir.pfs; color: Tone.of(r.tone); wrap: word-wrap; }
+            // the whole run, the button's words joined (no break inside it): its lines, its height
+            pall := Text {
+                property <length> one: self.font-metrics.ascent - self.font-metrics.descent;
+                property <length> css-h: max(1, round(self.preferred-height / max(1px, one))) * ir.pfs * ir.plh;
+                height: css-h;
+                horizontal-alignment: I18n.align-start;
+                accessible-role: none;
+                x: 0; y: 0; width: parent.width; visible: false; text: r.text + " " + r.ctls[0].sub; font-size: ir.pfs; wrap: word-wrap; }
+            // where the run ends, as a hidden read-only input reports its cursor's place there
+            mi := TextInput {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                visible: false;
+                enabled: false;
+                read-only: true;
+                single-line: false;
+                accessible-role: none;
+                wrap: word-wrap;
+                horizontal-alignment: I18n.align-start;
+                text: pall.text;
+                font-size: ir.pfs;
+                cursor-position-changed(p) => { ir.end-x = p.x; ir.end-y = p.y; }
+                changed text => { ir.place(); }
+            }
+            function place() { mi.set-selection-offsets(1000000, 1000000); }
+            init => { self.place(); }
+            changed width => { self.place(); }
+            // the run's end is the button's end: its right edge, or in a right-to-left line its left
+            CtlView {
+                x: I18n.rtl ? ir.end-x : ir.end-x - self.preferred-width;
+                y: ir.end-y;
+                width: self.preferred-width;
+                height: self.preferred-height;
+                c: r.ctls[0];
+                act(id, v) => { root.act(id, v); }
+                focused(y, h) => { root.focused(r.gap + root.top-extra + ir.end-y + y, h); }
+            }
+        }
+        if r.kind == 2 && !(r.ctls.length == 1 && r.ctls[0].kind == 8): VerticalLayout {
+            WTxt { css-lh: r.opt-help ? Theme.help-lh : Theme.lh; text: r.text; font-size: r.small ? Theme.fs-sm : Theme.fs; color: Tone.of(r.tone); wrap: word-wrap; }
+            if r.ctls.length > 0: CtlLine { ctls: r.ctls; line-align: 0; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); } }
+        }
+        if r.kind == 3: kr := Rectangle {
+            // .check-row: 2 px above and below; the box 2 px below the line's top; 8 px to the label
+            height: chl.preferred-height;
+            // the keyboard is on the box
+            property <bool> kb;
+            // the focus scope is the accessible element (the role is a constant: one for each), so the focus
+            // UI Automation reports is this checkbox or radio: Slint reports the nearest accessible ancestor
+            if !r.radio: FocusScope {
+                accessible-role: checkbox;
+                accessible-label: r.text;
+                accessible-description: r.help;
+                accessible-checkable: true;
+                accessible-checked: r.checked;
+                accessible-enabled: r.enabled;
+                accessible-action-default => { if (r.enabled) { root.act(r.key, r.checked ? "0" : "1"); } }
+                enabled: r.enabled;
+                property <bool> want: root.kfs-proxy;
+                changed want => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == " ") { root.act(r.key, r.checked ? "0" : "1"); return accept; }
+                    return reject;
+                }
+                // the focused element is the box (2 px padding, 2 px down, 15 px), not the label around it
+                changed has-focus => { kr.kb = self.has-focus; if (self.has-focus) { root.focused(root.r.gap + root.top-extra + 4px, 15px); } }
+            }
+            if r.radio: FocusScope {
+                accessible-role: radio-button;
+                accessible-label: r.bold != "" ? r.bold + " — " + r.text : r.text;
+                accessible-description: r.help;
+                accessible-checkable: true;
+                accessible-checked: r.checked;
+                accessible-enabled: r.enabled;
+                accessible-action-default => { if (r.enabled) { root.act(r.key, "pick"); } }
+                // a radio group is one stop of the Tab order: its checked radio (`input[type=radio]`)
+                enabled: r.enabled && r.checked;
+                property <bool> want: root.kfs-proxy;
+                changed want => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == " ") { root.act(r.key, "pick"); return accept; }
+                    // the arrows choose the next radio of the group (left and right as the line reads)
+                    if (e.text == Key.DownArrow || e.text == (I18n.rtl ? Key.LeftArrow : Key.RightArrow)) { root.act(r.key, "radio:next"); return accept; }
+                    if (e.text == Key.UpArrow || e.text == (I18n.rtl ? Key.RightArrow : Key.LeftArrow)) { root.act(r.key, "radio:prev"); return accept; }
+                    return reject;
+                }
+                changed has-focus => { kr.kb = self.has-focus; if (self.has-focus) { root.focused(root.r.gap + root.top-extra + 4px, 15px); } }
+            }
+            TouchArea { enabled: r.enabled; clicked => { root.kfs-proxy = !root.kfs-proxy; root.act(r.key, r.radio ? "pick" : r.checked ? "0" : "1"); } }
+            chl := HRow {
+                padding-top: 2px;
+                padding-bottom: 2px;
+                spacing: 8px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: start;
+                    padding-top: 2px;
+                    OptBox { checked: r.checked; enabled: r.enabled; radio: r.radio; focused: kr.kb; }
+                }
+                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                    horizontal-stretch: 1;
+                    if r.ctls.length == 0: HRow {
+                        spacing: 0;
+                        if r.bold != "": Txt { layout-order: I18n.rtl ? -1000 : 0; text: r.bold; font-weight: 700; color: Theme.text; }
+                        WTxt { layout-order: I18n.rtl ? -2000 : 0; text: r.bold != "" ? " — " + r.text : r.text; color: r.bold != "" ? Theme.text-2 : Tone.of(r.tone); wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    // .inline-control: the label's words around a control
+                    if r.ctls.length > 0: CtlLine { ctls: r.ctls; line-align: 0; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); } }
+                    if r.help != "": WTxt { text: r.help; font-size: Theme.fs-sm; color: Tone.of(r.help-tone > 0 ? r.help-tone : 2); wrap: word-wrap; }
+                    if r.help2 != "": WTxt { text: r.help2; font-size: Theme.fs-sm; color: Tone.of(r.help2-tone > 0 ? r.help2-tone : 2); wrap: word-wrap; }
+                }
+            }
+        }
+        if r.kind == 4 && !r.pair: FieldBlock {
+            label: r.text; ctls: r.ctls; ctls2: r.ctls-b; align2: r.align; help: r.help; error: r.error;
+            focus-req: root.my-req;
+            act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); }
+        }
+        if r.kind == 4 && r.pair: HRow {
+            spacing: Theme.s3;
+            FieldBlock {
+                layout-order: I18n.rtl ? -1000 : 0;
+                width: (parent.width - Theme.s3) / 2;
+                in-pair: true; label: r.text; ctls: r.ctls; help: r.help; error: r.error;
+                focus-req: root.my-req;
+                act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); }
+            }
+            if r.text-b != "": FieldBlock {
+                layout-order: I18n.rtl ? -2000 : 0;
+                width: (parent.width - Theme.s3) / 2;
+                in-pair: true; label: r.text-b; ctls: r.ctls-b; help: r.help-b; error: r.error-b;
+                act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); }
+            }
+            if r.text-b == "": Rectangle { layout-order: I18n.rtl ? -2000 : 0; width: (parent.width - Theme.s3) / 2; }
+        }
+        if r.kind == 5: Rectangle {
+            // a table's row: 26 px (its head) or 32 px with its line, 2 px padding, centred
+            property <length> least: r.tab == 0 ? 0 : (r.head ? 26px : 32px) - (r.tab == 1 || r.tab == 4 ? 0 : 1px);
+            // .section-actions' flex-wrap: buttons that do not fit the line go one to a line, 8 px apart
+            property <bool> wraps: r.tab == 0 && r.align != 2 && r.ctls.length > 1 && ln.preferred-width > self.width;
+            height: wraps ? r.ctls.length * ln.preferred-height + (r.ctls.length - 1) * Theme.s2 : max(least, ln.preferred-height);
+            if wraps: VerticalLayout {
+                width: parent.width;
+                height: parent.height;
+                spacing: Theme.s2;
+                for c[i] in r.ctls: HRow {
+                    align: r.align == 0 ? LayoutAlignment.start : LayoutAlignment.end;
+                    CtlView {
+                        c: c;
+                        no-gap: true;
+                        focus-req: i == 0 ? root.my-req : 0;
+                        act(id, v) => { root.act(id, v); }
+                        focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); }
+                    }
+                }
+            }
+            // the line's cells but its shares, each share by its gap: what the shares leave (CSS grid)
+            nf := HRow {
+                visible: false;
+                spacing: 0;
+                for c in r.ctls: CtlView { c: c; gaps-only: true; }
+            }
+            // kept for its width while the buttons wrap
+            ln := CtlLine {
+                fr-unit: OptGrid.fr-unit(r.ctls, self.width - nf.preferred-width);
+                visible: !parent.wraps;
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-top: r.tab != 0 ? 2px : 0;
+                padding-bottom: r.tab != 0 ? 2px : 0;
+                ctls: r.ctls;
+                line-align: r.align;
+                focus-req: parent.wraps ? 0 : root.my-req;
+                act(id, v) => { root.act(id, v); }
+                focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); }
+            }
+        }
+        if r.kind == 6: Rectangle { height: 1px; background: Theme.border; }
+        if r.kind == 7: VerticalLayout {
+            padding-bottom: Theme.s1;
+            WTxt { text: r.text; color: r.tone > 0 ? Tone.of(r.tone) : r.small ? Theme.text : Theme.text-2; font-weight: r.small ? 600 : 400; wrap: word-wrap; }
+        }
+        if r.kind == 8: Rectangle {
+            // .notice: 8 × 12 px padding, --r1, a tinted background, small text
+            height: nt.css-h + 2 * Theme.s2;
+            border-radius: Theme.r1;
+            background: r.tone == 5 ? Theme.error.transparentize(0.86) : r.tone == 4 ? Theme.warn.transparentize(0.86) : Theme.selected;
+            nt := WTxt {
+                x: Theme.s3;
+                width: parent.width - 2 * Theme.s3;
+                text: r.text;
+                font-size: Theme.fs-sm;
+                color: r.tone == 5 ? Theme.error : Theme.text;
+                wrap: word-wrap;
+            }
+        }
+        if r.kind == 9: Rectangle {
+            // pre.code-sample: 8 × 12 px inside its 1 px border; no wrapping, clipped at its edge;
+            // its lines the page's --lh apart (12 px × 1.4), each line's glyphs centred in its line
+            property <length> pre-lh: Theme.fs-sm * 1.4;
+            height: r.ctls.length * pre-lh + 2 * Theme.s2 + 2px;
+            border-radius: Theme.r1;
+            background: Theme.input;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            accessible-role: text;
+            accessible-label: r.text;
+            for l[i] in r.ctls: Text {
+                x: Theme.s3 + 1px;
+                y: Theme.s2 + 1px + i * parent.pre-lh;
+                width: parent.width - 2 * Theme.s3 - 2px;
+                height: parent.pre-lh;
+                accessible-role: none;
+                text: l.text;
+                font-family: Theme.mono;
+                font-size: Theme.fs-sm;
+                color: Theme.text;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+            }
+        }
+        if r.kind == 10: Rectangle {
+            // a .kv-table row: th (as wide as it is, --text-2) and td; a line between rows
+            height: kv.preferred-height;
+            if r.tab == 2: Rectangle { y: 0; height: 1px; background: Theme.border; }
+            kv := HRow {
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: Theme.s3;
+                Txt { layout-order: I18n.rtl ? -1000 : 0; text: r.text; color: Theme.text-2; vertical-alignment: top; }
+                CtlLine { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; ctls: r.ctls; line-align: 0; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); } }
+            }
+        }
+        if r.kind == 11: Rectangle {
+            // <summary>: the disclosure triangle and its text
+            height: sm.preferred-height + (r.small ? 0 : 8px);
+            accessible-role: button;
+            accessible-label: r.text;
+            accessible-expandable: true;
+            accessible-expanded: r.open;
+            accessible-action-default => { root.act(r.key, "toggle"); }
+            forward-focus: sfs;
+            sfs := FocusScope {
+                key-pressed(e) => { if (e.text == " " || e.text == "\n") { root.act(r.key, "toggle"); return accept; } return reject; }
+                changed has-focus => { if (self.has-focus) { root.focused(0, root.height); } }
+            }
+            TouchArea { clicked => { sfs.focus(); root.act(r.key, "toggle"); } }
+            sm := HRow {
+                y: r.small ? 0 : 4px;
+                height: self.preferred-height;
+                align: start;
+                spacing: 4px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    Path {
+                        width: 8px;
+                        height: 8px;
+                        viewbox-width: 8;
+                        viewbox-height: 8;
+                        commands: r.open ? "M 0 1.5 L 8 1.5 L 4 7 Z" : I18n.rtl ? "M 7 0 L 7 8 L 1.5 4 Z" : "M 1 0 L 1 8 L 6.5 4 Z";
+                        fill: Tone.of(r.tone);
+                    }
+                }
+                Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0; text: r.text; font-size: r.small ? Theme.fs-sm : Theme.fs; font-weight: r.small ? 400 : 600; color: Tone.of(r.tone); }
+            }
+            if sfs.has-focus: Rectangle { x: -2px; y: -2px; width: sm.preferred-width + 4px; height: parent.height + 4px; border-width: 2px; border-color: Theme.focus; border-radius: 2px; }
+        }
+        // a list item; `head`: ul.event-list li (3 px above and below; `tab` 2: a line above it)
+        if r.kind == 12: Rectangle {
+            height: li.preferred-height;
+            if r.tab == 2: Rectangle { y: 0; height: 1px; background: Theme.border; }
+            li := VerticalLayout {
+                padding-top: r.head ? 3px : 0;
+                padding-bottom: r.head ? 3px : 0;
+                if r.text != "": WTxt { text: r.text; color: Tone.of(r.tone); font-size: r.small ? Theme.fs-sm : Theme.fs; wrap: word-wrap; }
+                if r.ctls.length > 0: CtlLine { ctls: r.ctls; line-align: 2; act(id, v) => { root.act(id, v); } focused(y, h) => { root.focused(r.gap + root.top-extra + y, h); } }
+            }
+        }
+        if r.kind == 13: VerticalLayout {
+            padding-top: Theme.s3;
+            padding-bottom: Theme.s3;
+            WTxt { text: r.text; color: Theme.text-2; wrap: word-wrap; }
+        }
+        if r.kind == 14: WTxt { text: r.text; font-weight: 600; color: Theme.text-2; wrap: word-wrap; }
+        // the Cloud page's cards, two to a line, as tall as the taller
+        if r.kind == 15: HRow {
+            spacing: Theme.s2;
+            for k[i] in r.cards: CloudCard { layout-order: I18n.rtl ? -1000 * (i + 1) : 0; horizontal-stretch: 1; width: (parent.width - Theme.s2) / 2; k: k; act(id, v) => { root.act(id, v); } }
+        }
+        // h2 with the browser's own style (.subform-title): 1.5 em, bold, 0.83 em above and below
+        if r.kind == 16: VerticalLayout {
+            padding-top: Theme.fs * 1.5 * 0.83;
+            padding-bottom: Theme.fs * 1.5 * 0.83;
+            WTxt { text: r.text; font-size: Theme.fs * 1.5; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+        }
+        // an <ol>/<ul> item: its marker hung in the 1.4 em before the text
+        if r.kind == 17: HRow {
+            spacing: 0;
+            Txt { layout-order: I18n.rtl ? -1000 : 0; width: Theme.fs * 1.4 - Theme.fs * 0.27; text: r.marker; color: Tone.of(r.tone); horizontal-alignment: I18n.align-end; }
+            Rectangle { layout-order: I18n.rtl ? -1500 : 0; width: Theme.fs * 0.27; }
+            WTxt { layout-order: I18n.rtl ? -2000 : 0; text: r.text; color: Tone.of(r.tone); wrap: word-wrap; horizontal-stretch: 1; }
+        }
+    }
+}
+
+// One entry of the page list (.page-tab, .page-group-title, .search-result).
+component NavRow inherits Rectangle {
+    in property <OptNav> n;
+    in property <int> focus-req;
+    callback go(string);
+    callback key(string) -> bool;
+    // it took the keyboard: the list brings it into view
+    callback focused();
+    // flipped to give the row the keyboard; the keyboard is on the row
+    property <bool> want;
+    property <bool> kb;
+    changed focus-req => { if (focus-req > 0 && n.active) { want = !want; } }
+    // a page's row: 28.2 px for a name on one line, and a line more for each line a long name wraps to
+    height: n.kind == 0 ? 28.2px + (lbl.lines - 1) * lbl.font-size * Theme.lh : nl.preferred-height;
+    border-radius: Theme.r1;
+    background: n.kind != 0 && n.kind != 2 ? transparent : n.active && n.kind == 0 ? Theme.selected : nta.has-hover ? Theme.hover : transparent;
+    // the role is a constant: a button for a page, a result and the link; text for the rest. The button is the
+    // focus scope itself, so the focus UI Automation reports is this row (Slint reports the nearest accessible
+    // ancestor of the focused element)
+    if n.kind == 0 || n.kind == 2 || n.kind == 4: FocusScope {
+        accessible-role: button;
+        accessible-label: n.label;
+        accessible-description: n.sub;
+        accessible-item-selected: n.active;
+        accessible-action-default => { root.go(n.id); }
+        enabled: (n.kind == 0 && n.active) || n.kind == 2 || n.kind == 4;
+        property <bool> w: root.want;
+        // into the list's view first: Slint drops the focus of what the list's clip hides (Home from the last page)
+        changed w => { root.focused(); self.focus(); }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.go(n.id); return accept; }
+            if (root.key(e.text)) { return accept; }
+            return reject;
+        }
+        changed has-focus => { root.kb = self.has-focus; if (self.has-focus) { root.focused(); } }
+    }
+    if n.kind == 1 || n.kind == 3: Rectangle {
+        accessible-role: text;
+        accessible-label: n.label;
+    }
+    nta := TouchArea { enabled: n.kind == 0 || n.kind == 2 || n.kind == 4; clicked => { root.go(n.id); } }
+    nl := VerticalLayout {
+        padding-left: Theme.s2;
+        padding-right: Theme.s2;
+        padding-top: n.kind == 1 || n.kind >= 3 ? 4px : 5px;
+        padding-bottom: n.kind == 1 ? 2px : n.kind >= 3 ? 4px : 5px;
+        spacing: 1px;
+        // the row's words are its button's name: a plain Text with none, its lines counted as WTxt does
+        lbl := Text {
+            property <length> one: self.font-metrics.ascent - self.font-metrics.descent;
+            property <int> lines: max(1, round(self.preferred-height / max(1px, one)));
+            height: lines * self.font-size * Theme.lh;
+            horizontal-alignment: I18n.align-start;
+            accessible-role: none;
+            text: n.label;
+            font-size: n.kind == 1 ? Theme.fs-xs : n.kind >= 3 ? Theme.fs-sm : Theme.fs;
+            font-weight: n.kind == 1 ? 600 : 400;
+            letter-spacing: n.kind == 1 && !Theme.caseless ? 0.55px : 0;
+            color: n.kind == 1 ? Theme.text-3 : n.kind == 3 ? Theme.text-2 : n.kind == 4 ? Theme.accent-text : Theme.text;
+            // round 98 (O8): a page's or a group's name wraps to a second line, as the reference's does
+            // (.page-tab and .page-group-title set no `white-space`). On one line only, a long name
+            // ("Конфиденциальность и безопасность", "Navegador e área de transferência") ran past the
+            // 190 px column and was cut at its edge mid-word, with no ellipsis.
+            wrap: word-wrap;
+        }
+        if n.sub != "": WTxt { text: n.sub; font-size: Theme.fs-xs; color: Theme.text-2; wrap: word-wrap; }
+    }
+    if root.kb && (n.kind == 0 || n.kind == 2 || n.kind == 4): Rectangle { border-radius: Theme.r1; border-width: 2px; border-color: Theme.focus; }
+}
+
+export component OptionsWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.options"));
+    icon: @image-url("icon-64.png");
+    preferred-width: 736px;
+    preferred-height: 554px;
+    min-width: 640px;
+    min-height: 420px;
+    no-frame: true;
+    background: Theme.surface;
+    default-font-family: Theme.font == "Inter Variable" ? "Inter Options" : Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in property <[OptNav]> nav;
+    in property <[OptRow]> rows;
+    in property <bool> unread;
+    in property <string> unread-detail;
+    in-out property <string> search;
+    in property <string> page-label;
+    in property <OptDialog> dialog;
+    in property <[OptToast]> toasts;
+    // bumped to put the keyboard on the marked row's first control / the page list's stop
+    in property <int> row-focus-req;
+    in property <int> nav-focus-req;
+    // bumped to scroll the marked row's section to the top (scrollIntoView)
+    in property <int> reveal-req;
+    in property <int> reveal-row: -1;
+    in property <length> reveal-delta;
+    // where the page is scrolled to; the shell sets it to reveal a section
+    in-out property <length> scroll;
+    out property <length> view-h: page.height;
+    // the page list's height with every name on as many lines as it needs (read by the tests)
+    out property <length> nav-content-h: navcol.preferred-height;
+    // a list opened from a row fits this window (OptSelect)
+    init => { if (self.height > 0) { OptView.win-h = self.height; } }
+    changed height => { OptView.win-h = self.height; }
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback page(string);
+    callback act(string, string);
+    callback searched(string);
+    callback search-key(string) -> bool;
+    callback nav-key(string) -> bool;
+    callback dialog-answer(int);
+    callback retry();
+    public function focus-search() { sf.focus-input(); }
+    // a page chosen with the pointer: no control on the new page holds the keyboard
+    public function focus-window() { wfs.focus(); }
+    // Chromium's focus() scroll (ScrollAlignment center-if-needed): an element wholly in view stays; wholly
+    // hidden, it comes to the view's centre; partly in view, to the nearer edge. The new scroll offset.
+    pure function reveal(scroll: length, view: length, y: length, h: length) -> length {
+        if (y >= scroll && y + h <= scroll + view) { return scroll; }
+        if (y + h <= scroll || y >= scroll + view) { return y + h / 2 - view / 2; }
+        return y < scroll ? y : y + h - view;
+    }
+    // what took the keyboard in the page list; Slint drops the focus of what a clip hides
+    function nav-reveal(y: length, h: length) {
+        root.nav-scroll = clamp(root.reveal(root.nav-scroll, navbox.height, y, h), 0, root.nav-range);
+    }
+
+    // The page's own scrollbar takes 12 px of its width, as Chromium's
+    // classic scrollbar does: on once the content no longer fits, off once
+    // it fits again (narrower never makes it shorter, so this settles).
+    property <bool> scrolls;
+    property <length> range: max(0px, body.preferred-height - page.height);
+    changed range => {
+        if (root.scroll > root.range) { root.scroll = root.range; }
+        if (!root.scrolls && root.range > 0) { root.scrolls = true; }
+        else if (root.scrolls && root.range <= 0) { root.scrolls = false; }
+    }
+    property <length> nav-scroll;
+    property <length> nav-range: max(0px, navcol.preferred-height - navbox.height);
+    // the list's scrollbar takes its 12 px as the page's does (set once it does not fit)
+    property <bool> nav-scrolls;
+    changed nav-range => {
+        if (root.nav-scroll > root.nav-range) { root.nav-scroll = root.nav-range; }
+        if (!root.nav-scrolls && root.nav-range > 0) { root.nav-scrolls = true; }
+        else if (root.nav-scrolls && root.nav-range <= 0) { root.nav-scrolls = false; }
+    }
+
+    wfs := FocusScope {
+        // Escape: clears a search typed in the box, else closes the window (Frame)
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (root.search != "" && sf.has-focus) { root.search-key("escape"); return accept; }
+                root.close-request();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title; fill: Theme.bg;
+                maximized: root.is-max; inactive: root.inactive; max-hot: root.max-hot; max-down: root.max-down;
+                minimize => { root.minimize(); } toggle-maximize => { root.toggle-maximize(); } close => { root.close-request(); }
+            }
+            HRow {
+                vertical-stretch: 1;
+                // nav.pages: 190 px, --panel, a line at its end; 10 × 8 px padding
+                Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                    width: 190px;
+                    background: Theme.panel;
+                    Rectangle { x: I18n.rtl ? 0 : parent.width - 1px; width: 1px; background: Theme.border; }
+                    navbox := TouchArea {
+                        x: I18n.rtl ? 1px : 0;
+                        width: parent.width - 1px;
+                        scroll-event(e) => {
+                            if (root.nav-range <= 0) { return reject; }
+                            root.nav-scroll = clamp(root.nav-scroll - e.delta-y * 100 / 60, 0, root.nav-range);
+                            return accept;
+                        }
+                        // Inside a Flickable, the entries it hides stay in the Tab order (Slint keeps only
+                        // those). It never scrolls itself: its content is its own size, so a wheel goes on to
+                        // the TouchArea above, and the list moves by its y. Explicit geometry: the list's
+                        // content must not size the list.
+                        Flickable {
+                            width: parent.width;
+                            height: parent.height;
+                            interactive: false;
+                            content-width: self.width;
+                            content-height: self.height;
+                            navcol := VCol {
+                                y: -root.nav-scroll;
+                                height: self.preferred-height;
+                                pad-start: Theme.s2;
+                                pad-end: Theme.s2 + (root.nav-scrolls ? 12px : 0);
+                                padding-top: 10px;
+                                padding-bottom: 10px;
+                                spacing: 0;
+                                // .search.options-search: 30 px, 1 px border and 12 px inside, the icon then the box
+                                Rectangle {
+                                    height: 30px;
+                                    border-radius: Theme.r2;
+                                    border-width: 1px;
+                                    border-color: sf.has-focus ? Theme.focus : Theme.border-strong;
+                                    background: Theme.input;
+                                    // .search:focus-within: `box-shadow: 0 0 0 1px var(--focus)`, a pixel outside
+                                    if sf.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+                                    HRow {
+                                        pad-start: 13px;
+                                        pad-end: 13px;
+                                        spacing: 3px;
+                                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/search.svg"); size: 16px; tint: Theme.text-2; } }
+                                        // ArrowDown goes to the results before the box sees it
+                                        FocusScope {
+                                            layout-order: I18n.rtl ? -2000 : 0;
+                                            horizontal-stretch: 1;
+                                            min-height: 28px;
+                                            capture-key-pressed(e) => {
+                                                if (e.text == Key.DownArrow && root.search-key("down")) { return accept; }
+                                                return reject;
+                                            }
+                                            sf := Field {
+                                                // .search input::placeholder { color: var(--text-2) }
+                                                placeholder-color: Theme.text-2;
+                                                width: parent.width;
+                                                height: parent.height;
+                                                h: 28px;
+                                                border-width: 0;
+                                                background: transparent;
+                                                emphasis-focus: false;
+                                                font-size: 13.5px;
+                                                text <=> root.search;
+                                                placeholder: I18n.t("options.search");
+                                                label: I18n.t("options.search");
+                                                edited(t) => { root.searched(t); }
+                                                accepted(t) => { root.search-key("enter"); }
+                                                changed has-focus => { if (self.has-focus) { root.nav-reveal(0, 50px); } }
+                                            }
+                                        }
+                                    }
+                                }
+                                // the list's first entry 10 px below (8 px margin and the list's 2 px gap)
+                                Rectangle { height: 10px; }
+                                for n[i] in root.nav: VerticalLayout {
+                                    // groups 10 px apart, entries 2 px
+                                    padding-top: i == 0 ? 0 : n.kind == 1 ? 10px : 2px;
+                                    NavRow {
+                                        n: n;
+                                        focus-req: root.nav-focus-req;
+                                        go(id) => { if (n.kind == 4) { root.act("nav-more", id); } else if (n.kind == 2) { root.act("hit:" + id, ""); } else { root.page(id); } }
+                                        key(k) => { return root.nav-key(k); }
+                                        focused => { root.nav-reveal(parent.y + self.y, self.height); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.nav-scrolls: WebScrollBar {
+                        x: I18n.rtl ? 1px : parent.width - 1px - 12px;
+                        height: parent.height;
+                        view-h: navbox.height;
+                        content-h: navcol.preferred-height;
+                        scroll <=> root.nav-scroll;
+                    }
+                }
+                // .page: scrolled on its own; 14 px padding
+                page := Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                    horizontal-stretch: 1;
+                    accessible-role: groupbox;
+                    accessible-label: root.page-label;
+                    TouchArea {
+                        scroll-event(e) => {
+                            if (root.range <= 0) { return reject; }
+                            root.scroll = clamp(root.scroll - e.delta-y * 100 / 60, 0, root.range);
+                            return accept;
+                        }
+                        // the keys a focused control leaves scroll the page, as Chromium scrolls the
+                        // focused element's scroller: arrows 40 px, a page 87.5 % of the view, Home/End
+                        FocusScope {
+                            width: parent.width;
+                            height: parent.height;
+                            focus-on-click: false;
+                            focus-on-tab-navigation: false;
+                            key-pressed(e) => {
+                                if (root.range <= 0) { return reject; }
+                                if (e.text == Key.DownArrow) { root.scroll = min(root.range, root.scroll + 40px); return accept; }
+                                if (e.text == Key.UpArrow) { root.scroll = max(0px, root.scroll - 40px); return accept; }
+                                if (e.text == Key.PageDown) { root.scroll = min(root.range, root.scroll + page.height * 0.875); return accept; }
+                                if (e.text == Key.PageUp) { root.scroll = max(0px, root.scroll - page.height * 0.875); return accept; }
+                                if (e.text == Key.End) { root.scroll = root.range; return accept; }
+                                if (e.text == Key.Home) { root.scroll = 0; return accept; }
+                                return reject;
+                            }
+                            // Inside a Flickable, the controls it hides stay in the Tab order (Slint keeps only
+                            // those). It never scrolls itself: its content is its own size, so the wheel and the
+                            // keys above scroll the page, which moves by its y. Explicit geometry: the page's
+                            // content must not size the page. A focused control the page scrolls wholly out of
+                            // view loses the keyboard at the next key (Slint 1.18 drops the focus of an element a
+                            // clip hides, the window's own included; Chromium keeps it): D27.
+                            Flickable {
+                                width: parent.width;
+                                height: parent.height;
+                                interactive: false;
+                                content-width: self.width;
+                                content-height: self.height;
+                                body := VCol {
+                                    y: -root.scroll;
+                                    x: I18n.rtl && root.scrolls ? 12px : 0;
+                                    width: parent.width - (root.scrolls ? 12px : 0);
+                                    height: self.preferred-height;
+                                    pad-start: Theme.page-pad;
+                                    pad-end: Theme.page-pad;
+                                    padding-top: Theme.page-pad;
+                                    padding-bottom: Theme.page-pad;
+                                    spacing: 0;
+                                    if root.unread: VerticalLayout {
+                                        spacing: Theme.stack-gap;
+                                        WTxt { text: I18n.t("options.unreadable"); wrap: word-wrap; color: Theme.text; }
+                                        if root.unread-detail != "": WTxt { text: root.unread-detail; font-size: Theme.fs-sm; color: Theme.text-2; wrap: word-wrap; }
+                                        HRow { align: start; Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("common.retry"); kind: 1; clicked => { root.retry(); } } }
+                                    }
+                                    for r[i] in root.rows: OptRowView {
+                                        r: r;
+                                        focus-req: root.row-focus-req;
+                                        reveal-req: root.reveal-req;
+                                        reveal-me: i == root.reveal-row;
+                                        revealed(y) => { root.scroll = clamp(y + root.reveal-delta, 0, root.range); }
+                                        act(id, v) => { root.act(id, v); }
+                                        focused(y, h) => {
+                                            // a control the keyboard reached is scrolled to as Chromium's focus() does
+                                            // (center-if-needed): wholly hidden, to the view's centre; partly in view,
+                                            // to the nearer edge
+                                            root.scroll = clamp(root.reveal(root.scroll, page.height, self.y + y, h), 0, root.range);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.scrolls: WebScrollBar {
+                        x: I18n.rtl ? 0 : parent.width - 12px;
+                        height: parent.height;
+                        view-h: page.height;
+                        content-h: body.preferred-height;
+                        scroll <=> root.scroll;
+                    }
+                }
+            }
+            // .tool-buttons: a line above, 10 × 14 px padding, --panel
+            Rectangle {
+                height: 49px;
+                background: Theme.panel;
+                Rectangle { y: 0; height: 1px; background: Theme.border; }
+                HRow {
+                    y: 1px;
+                    height: 48px;
+                    pad-start: Theme.page-pad;
+                    pad-end: Theme.page-pad;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: Theme.s2;
+                    Txt { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("options.saveRule"); font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+                }
+            }
+        }
+    }
+    // .toasts: 12 px from the end, above where a status bar would be (28 + 12 px)
+    if root.toasts.length > 0: VerticalLayout {
+        x: I18n.rtl ? Theme.s3 : root.width - self.width - Theme.s3;
+        y: root.height - 28px - Theme.s3 - self.height;
+        width: min(440px, root.width - 24px);
+        height: self.preferred-height;
+        spacing: Theme.s2;
+        for t in root.toasts: HRow {
+            align: end;
+            Rectangle {
+                width: min(440px, tl.preferred-width);
+                height: tl.preferred-height;
+                border-radius: Theme.r2;
+                background: Theme.raised;
+                drop-shadow-blur: 28px;
+                drop-shadow-offset-y: 10px;
+                drop-shadow-color: Theme.shadow;
+                border-width: 1px;
+                border-color: Theme.menu-ring;
+                accessible-role: AccessibleRole.banner;
+                accessible-label: t.text;
+                tl := HRow {
+                    padding: Theme.s2;
+                    pad-start: Theme.s3;
+                    spacing: Theme.s2;
+                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                        alignment: center;
+                        Icon {
+                            source: t.kind == 0 ? @image-url("icons/check.svg") : t.kind == 2 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                            size: 16px;
+                            tint: t.kind == 0 ? Theme.ok : t.kind == 2 ? Theme.warn : Theme.info;
+                        }
+                    }
+                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: t.text; font-size: Theme.fs-sm; vertical-alignment: center; overflow: elide; color: Theme.text; max-width: 392px; }
+                }
+            }
+        }
+    }
+    // .backdrop .dialog.confirm (ui/ConfirmDialog.tsx): the icon by tone, the
+    // title, the body, a detail box, the buttons at the end; the cancel
+    // button has the keyboard first, and Escape answers it.
+    if root.dialog.shown: dlg := Rectangle {
+        background: Theme.backdrop;
+        // round 98 (O6): the question holds the keyboard, as a modal dialog does. Tab and Shift+Tab go round
+        // its own buttons; before, Tab left it (it is the window's last element) for the search box, the
+        // page list and the page's controls under the backdrop, where Space ticked a box nobody could see.
+        // `at` is the button the keyboard is on; `go` is bumped to move it there.
+        property <int> at: root.dialog.cancel;
+        property <int> go;
+        // the wheel does not scroll the page under the question either
+        TouchArea {
+            clicked => { root.dialog-answer(root.dialog.cancel); }
+            scroll-event(e) => { return accept; }
+        }
+        FocusScope {
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { root.dialog-answer(root.dialog.cancel); return accept; }
+                if (e.text == Key.Tab || e.text == Key.Backtab) {
+                    if (root.dialog.buttons.length > 0) {
+                        if (e.text == Key.Backtab || e.modifiers.shift) {
+                            dlg.at = dlg.at <= 0 ? root.dialog.buttons.length - 1 : dlg.at - 1;
+                        } else {
+                            dlg.at = dlg.at >= root.dialog.buttons.length - 1 ? 0 : dlg.at + 1;
+                        }
+                        dlg.go += 1;
+                    }
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(460px, root.width - 32px);
+                height: dl.preferred-height;
+                border-radius: Theme.r2;
+                background: Theme.raised;
+                drop-shadow-blur: 64px;
+                drop-shadow-offset-y: 24px;
+                drop-shadow-color: Theme.shadow;
+                border-width: 1px;
+                border-color: Theme.menu-ring;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: root.dialog.title;
+                accessible-description: root.dialog.body;
+                TouchArea { }
+                dl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    HRow {
+                        spacing: Theme.s2;
+                        padding-bottom: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon {
+                                source: root.dialog.tone == 2 ? @image-url("icons/trash-2.svg") : root.dialog.tone == 1 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                                size: 18px;
+                                tint: root.dialog.tone == 0 ? Theme.info : root.dialog.tone == 1 ? Theme.warn : Theme.error;
+                            }
+                        }
+                        WTxt { layout-order: I18n.rtl ? -2000 : 0; text: root.dialog.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    if root.dialog.body != "": VerticalLayout { padding-bottom: Theme.s2; WTxt { text: root.dialog.body; color: Theme.text-2; wrap: word-wrap; } }
+                    if root.dialog.detail != "": VerticalLayout {
+                        padding-bottom: Theme.s2;
+                        Rectangle {
+                            border-radius: Theme.r1; background: Theme.input; border-width: 1px; border-color: Theme.border;
+                            height: dd.preferred-height + 2 * Theme.s2;
+                            dd := Text { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: root.dialog.detail; font-family: Theme.mono; font-size: Theme.fs-sm; wrap: word-wrap; color: Theme.text; horizontal-alignment: left; }
+                        }
+                    }
+                    HRow {
+                        padding-top: Theme.s3;
+                        spacing: Theme.s2;
+                        align: end;
+                        for b[i] in root.dialog.buttons: Btn {
+                            layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+                            text: b;
+                            kind: root.dialog.kinds[i];
+                            focus-req: i == dlg.at ? dlg.go : 0;
+                            clicked => { root.dialog-answer(i); }
+                            init => { if (i == root.dialog.cancel) { self.focus(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

@@ -1,0 +1,13 @@
+# Header-only Boost 1.92.0 (VG_BOOST_INCLUDE: the headers of native/vcpkg.json's pinned tree, the same on every system).
+set(Boost_FOUND TRUE)
+set(Boost_VERSION 1.92.0)
+set(Boost_VERSION_STRING 1.92.0)
+set(Boost_MAJOR_VERSION 1)
+set(Boost_MINOR_VERSION 92)
+set(Boost_INCLUDE_DIRS "$ENV{VG_BOOST_INCLUDE}")
+if(NOT TARGET Boost::headers)
+  add_library(Boost::headers INTERFACE IMPORTED)
+  set_target_properties(Boost::headers PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIRS}")
+  add_library(Boost::boost INTERFACE IMPORTED)
+  set_target_properties(Boost::boost PROPERTIES INTERFACE_LINK_LIBRARIES Boost::headers)
+endif()

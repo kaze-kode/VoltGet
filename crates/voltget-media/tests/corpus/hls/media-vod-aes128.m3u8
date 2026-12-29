@@ -1,0 +1,18 @@
+#EXTM3U
+# Corpus: ordinary HLS encryption: whole-segment AES-128 with an https key
+# URI, key rotation, an explicit IV on the second key.
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:6
+#EXT-X-MEDIA-SEQUENCE:20
+#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example.test/k1.bin"
+#EXTINF:6.0,
+s20.ts
+#EXTINF:6.0,
+s21.ts
+#EXT-X-KEY:METHOD=AES-128,URI="keys/k2.bin",IV=0x000102030405060708090a0b0c0d0e0f,KEYFORMAT="identity"
+#EXTINF:6.0,
+s22.ts
+#EXT-X-KEY:METHOD=NONE
+#EXTINF:6.0,
+s23.ts
+#EXT-X-ENDLIST

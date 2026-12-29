@@ -1,0 +1,26 @@
+[package]
+name = "voltget-nm-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet Native Messaging host: a relay the browser launches, between the extension's stdio and the app's per-user pipe."
+
+# The host is started by the browser with the user's privileges on every
+# connectNative() call. It links the protocol crate and nothing else from
+# VoltGet: it cannot download, write files, or read the job store.
+
+[[bin]]
+name = "voltget-nm-host"
+path = "src/main.rs"
+
+[dependencies]
+voltget-browser = { path = "../voltget-browser" }
+tokio = { workspace = true, features = ["io-std"] }
+serde_json = { workspace = true }
+
+[build-dependencies]
+voltget-versioninfo = { path = "../voltget-versioninfo" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["process"] }

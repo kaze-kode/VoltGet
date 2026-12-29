@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=VoltGet
+GenericName=Download Manager
+Comment=Download files, videos and torrents
+Exec=voltget %U
+Icon=com.voltget.desktop
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=download;downloader;torrent;magnet;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;
+StartupNotify=true
+StartupWMClass=com.voltget.desktop

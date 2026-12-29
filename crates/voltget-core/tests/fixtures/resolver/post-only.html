@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Resolver corpus. Class: POST-only flow. The download button submits a
+     form that posts; the file is the answer to that POST. VoltGet never
+     submits or replays a POST. Expected: post_only, nothing submitted. -->
+<html>
+<head><meta charset="utf-8"><title>report-2026.zip</title></head>
+<body>
+<h1>report-2026.zip</h1>
+<form id="download-form" action="/file/Ab12cd34" method="POST">
+<input type="hidden" name="op" value="download2">
+<input type="hidden" name="id" value="Ab12cd34">
+<input type="hidden" name="rand" value="k2v9">
+<button type="submit">Free Download</button>
+</form>
+<a href="/help">Help</a>
+</body>
+</html>

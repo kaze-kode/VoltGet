@@ -1,0 +1,11 @@
+#EXTM3U
+# Corpus: a subtitle media playlist carrying WebVTT in fragmented MP4.
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="subs/init.mp4"
+#EXTINF:6.0,
+subs/0.m4s
+#EXTINF:6.0,
+subs/1.m4s
+#EXT-X-ENDLIST

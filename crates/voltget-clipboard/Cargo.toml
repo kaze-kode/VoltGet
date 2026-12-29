@@ -1,0 +1,37 @@
+[package]
+name = "voltget-clipboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Watching the Windows clipboard for download links, and nothing else."
+
+[dependencies]
+# Only for `paths::is_deceptive`: the one definition of a character that makes
+# a name read as something it is not. A clipboard-only copy of that rule is
+# exactly how the two would drift apart.
+voltget-core = { path = "../voltget-core" }
+serde = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+# To assert on exactly what crosses the IPC boundary, rather than on a
+# description of it.
+serde_json = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+# A message-only window, the clipboard format listener, and reading
+# CF_UNICODETEXT. Nothing else of Win32 is used.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# Counting this process's handles, to prove that turning the monitor on and
+# off many times leaves nothing behind.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }

@@ -1,0 +1,30 @@
+// A template: build.rs fills in the version (Cargo.toml's) and the folder, and compiles the result.
+#include <winver.h>
+1 ICON "@VG_RES@/voltget.ico"
+1 24 "@VG_RES@/voltget.manifest"
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @VG_VERSION_COMMAS@
+PRODUCTVERSION @VG_VERSION_COMMAS@
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "Comments", "KazeKode - Engineered to Flow."
+      VALUE "CompanyName", "KazeKode"
+      VALUE "FileDescription", "VoltGet"
+      VALUE "FileVersion", "@VG_VERSION@"
+      VALUE "InternalName", "VoltGet"
+      VALUE "LegalCopyright", "Copyright (c) 2026 KazeKode"
+      VALUE "OriginalFilename", "VoltGet.exe"
+      VALUE "ProductName", "VoltGet"
+      VALUE "ProductVersion", "@VG_PRODUCT_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

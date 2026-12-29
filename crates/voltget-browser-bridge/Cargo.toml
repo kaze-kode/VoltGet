@@ -1,0 +1,31 @@
+[package]
+name = "voltget-browser-bridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet's side of browser integration: pairing, durable handoff and the pipe server, over voltget-app-api."
+
+# Depends on the app API, never on the engine: browser traffic reaches the
+# Core only through the same boundary the desktop UI uses.
+
+[dependencies]
+voltget-browser = { path = "../voltget-browser" }
+voltget-app-api = { path = "../voltget-app-api" }
+tokio = { workspace = true }
+http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+hex = { workspace = true }
+# Already in the graph through rustls: OS randomness for tokens, SHA-256 for
+# storing them, and constant-time comparison for checking them.
+ring = "0.17"
+
+[dev-dependencies]
+voltget-core = { path = "../voltget-core" }
+voltget-testserver = { path = "../voltget-testserver" }
+voltget-helpers = { path = "../voltget-helpers" }
+bytes = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }

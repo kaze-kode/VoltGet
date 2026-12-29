@@ -1,0 +1,125 @@
+{
+ "accesskit@0.24.1": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969",
+  "path_in_vcs": "common",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+   "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+   "LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+  },
+  "license": "(MIT OR Apache-2.0) AND BSD-3-Clause",
+  "note": "parts of the source are derived from Chromium (LICENSE.chromium, BSD-3-Clause), which the declared licence leaves out"
+ },
+ "accesskit_atspi_common@0.19.1": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "c88605b96d04431f9c3c792464a0f2f253480e94",
+  "path_in_vcs": "platforms/atspi-common",
+  "target": "linux",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+   "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+   "LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+  },
+  "license": "(MIT OR Apache-2.0) AND BSD-3-Clause",
+  "note": "parts of the source are derived from Chromium (LICENSE.chromium, BSD-3-Clause), which the declared licence leaves out"
+ },
+ "accesskit_consumer@0.38.0": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "c88605b96d04431f9c3c792464a0f2f253480e94",
+  "path_in_vcs": "consumer",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+   "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+   "LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+  },
+  "license": "(MIT OR Apache-2.0) AND BSD-3-Clause",
+  "note": "parts of the source are derived from Chromium (LICENSE.chromium, BSD-3-Clause), which the declared licence leaves out"
+ },
+ "accesskit_unix@0.22.1": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "c88605b96d04431f9c3c792464a0f2f253480e94",
+  "path_in_vcs": "platforms/unix",
+  "target": "linux",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+   "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+  }
+ },
+ "accesskit_windows@0.34.0": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "c88605b96d04431f9c3c792464a0f2f253480e94",
+  "path_in_vcs": "platforms/windows",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+   "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+   "LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+  },
+  "license": "(MIT OR Apache-2.0) AND BSD-3-Clause",
+  "note": "parts of the source are derived from Chromium (LICENSE.chromium, BSD-3-Clause), which the declared licence leaves out"
+ },
+ "accesskit_winit@0.33.2": {
+  "repository": "https://github.com/AccessKit/accesskit",
+  "commit": "c88605b96d04431f9c3c792464a0f2f253480e94",
+  "path_in_vcs": "platforms/winit",
+  "files": {
+   "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+  }
+ },
+ "clipboard-win@5.4.3": {
+  "repository": "https://github.com/DoumanAsh/clipboard-win",
+  "commit": "ed27008ae5d1f10cfbb266de039f0fb35fd05a56",
+  "path_in_vcs": "",
+  "files": {
+   "LICENSE": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+  }
+ },
+ "lyon_algorithms@1.0.22": {
+  "repository": "https://github.com/nical/lyon",
+  "commit": "db98d26a1a90076a7a894262dcb51117eef643c8",
+  "path_in_vcs": "crates/algorithms",
+  "files": {
+   "LICENSE-APACHE": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+   "LICENSE-MIT": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+  },
+  "note": "upstream publishes the full MIT text and a short Apache-2.0 notice; both as published"
+ },
+ "lyon_extra@1.1.0": {
+  "repository": "https://github.com/nical/lyon",
+  "commit": "56219c95c658d4f39de7b190d98e57d5773ba241",
+  "path_in_vcs": "crates/extra",
+  "files": {
+   "LICENSE-APACHE": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+   "LICENSE-MIT": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+  },
+  "note": "upstream publishes the full MIT text and a short Apache-2.0 notice; both as published"
+ },
+ "lyon_geom@1.0.20": {
+  "repository": "https://github.com/nical/lyon",
+  "commit": "db98d26a1a90076a7a894262dcb51117eef643c8",
+  "path_in_vcs": "crates/geom",
+  "files": {
+   "LICENSE-APACHE": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+   "LICENSE-MIT": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+  },
+  "note": "upstream publishes the full MIT text and a short Apache-2.0 notice; both as published"
+ },
+ "lyon_path@1.0.19": {
+  "repository": "https://github.com/nical/lyon",
+  "commit": "56219c95c658d4f39de7b190d98e57d5773ba241",
+  "path_in_vcs": "crates/path",
+  "files": {
+   "LICENSE-APACHE": "216486f29671a4262efe32af6d84a75bef398127f8c5f369b5c8305983887a06",
+   "LICENSE-MIT": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e"
+  },
+  "note": "upstream publishes the full MIT text and a short Apache-2.0 notice; both as published"
+ },
+ "taffy@0.10.1": {
+  "repository": "https://github.com/DioxusLabs/taffy",
+  "commit": "639f0acdd20f914f847abffbeaa903d66cae4882",
+  "path_in_vcs": "",
+  "files": {
+   "LICENSE.md": "a7083ef3dd41a65eeb2162c2c091b0082e2724fb4c6ed029b363c7840d244ecd"
+  }
+ }
+}

@@ -1,0 +1,7 @@
+#EXTM3U
+# Hostile: a playlist that is both a master and a media playlist.
+#EXT-X-TARGETDURATION:4
+#EXTINF:4,
+a.ts
+#EXT-X-STREAM-INF:BANDWIDTH=1
+v.m3u8

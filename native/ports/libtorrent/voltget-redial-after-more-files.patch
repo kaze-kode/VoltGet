@@ -1,0 +1,64 @@
+diff --git a/include/libtorrent/aux_/peer_list.hpp b/include/libtorrent/aux_/peer_list.hpp
+--- a/include/libtorrent/aux_/peer_list.hpp
++++ b/include/libtorrent/aux_/peer_list.hpp
+@@ -181,6 +181,12 @@
+ 
+ 		void set_max_failcount(torrent_state* st);
+ 
++		// VoltGet: count again which peers are worth connecting to when the
++		// torrent's finished state is no longer the one the count was made
++		// under (a finished torrent leaves seeds out). Called when a finished
++		// torrent becomes incomplete again, e.g. more of its files are wanted.
++		void finished_changed(torrent_state* state);
++
+ 	private:
+ 
+ 		void recalculate_connect_candidates(torrent_state* state);
+diff --git a/src/peer_list.cpp b/src/peer_list.cpp
+--- a/src/peer_list.cpp
++++ b/src/peer_list.cpp
+@@ -153,6 +153,15 @@
+ 		if (state->max_failcount == m_max_failcount) return;
+ 
+ 		recalculate_connect_candidates(state);
++	}
++
++	void peer_list::finished_changed(torrent_state* state)
++	{
++		TORRENT_ASSERT(is_single_thread());
++		INVARIANT_CHECK;
++
++		if (bool(m_finished) != state->is_finished)
++			recalculate_connect_candidates(state);
+ 	}
+ 
+ 	// disconnects and removes all peers that are now filtered fills in 'erased'
+diff --git a/src/torrent.cpp b/src/torrent.cpp
+--- a/src/torrent.cpp
++++ b/src/torrent.cpp
+@@ -9046,6 +9046,17 @@
+ 		set_state(torrent_status::downloading);
+ 		set_queue_position(last_pos);
+ 
++		// VoltGet: while finished, the peer list counted seeds out of the
++		// peers worth connecting to, and want_peers() trusts that count:
++		// count again now, or the seeds this torrent knows are never
++		// dialled again (only a peer never seen before would restart it).
++		if (m_peer_list)
++		{
++			torrent_state st = get_peer_list_state();
++			m_peer_list->finished_changed(&st);
++			peers_erased(st.erased);
++		}
++
+ 		update_state_timers();
+ 
+ 		m_completed_time = 0;
+@@ -9055,6 +9066,7 @@
+ #endif
+ 		send_upload_only();
+ 		update_want_tick();
++		update_want_peers();
+ 		update_state_list();
+ 	}
+ 

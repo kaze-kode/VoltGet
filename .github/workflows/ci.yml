@@ -1,0 +1,142 @@
+# VoltGet continuous integration.
+#
+# Builds and tests; publishes nothing. No secrets are read: no signing key,
+# no store credentials, no release token. A release is a separate, manual
+# process (docs/UPDATER.md, docs/CI.md) and nothing here can start one.
+#
+# The same steps run locally with `node scripts/check-all.mjs`.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Read the code, nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (build and test)
+    runs-on: windows-latest
+    # The real-helper media tests add about ten minutes.
+    timeout-minutes: 180
+    env:
+      # The Core's deep async stacks overflow the default 1 MiB test-thread
+      # stack in debug builds.
+      RUST_MIN_STACK: "33554432"
+      # The pinned vcpkg (native/vcpkg.json's builtin-baseline): libtorrent
+      # 2.1.2, OpenSSL 3.6.5, Boost 1.92.0.
+      VCPKG_COMMIT: c72a20fe8c964763f33e833e6d9f6cc058fc5936
+      # Debug info off: the test binaries are large enough without it.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_TERM_COLOR: always
+      # 7-Zip is on the runner: the real-7-Zip tests must run, not skip.
+      VOLTGET_REQUIRE_SEVENZIP: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustc -vV
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+            apps/desktop/src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      # libtorrent, the torrent engine, built from the pinned manifest. Its
+      # binary cache is keyed on everything that decides the result.
+      - name: Native dependencies cache
+        uses: actions/cache@v4
+        with:
+          path: native/vcpkg-cache
+          key: native-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('native/vcpkg.json', 'native/triplets/*.cmake') }}
+
+      - name: Native dependencies (libtorrent)
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg "$env:RUNNER_TEMP/vcpkg"
+          git -C "$env:RUNNER_TEMP/vcpkg" checkout $env:VCPKG_COMMIT
+          & "$env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          ./native/build-native.ps1 -Vcpkg "$env:RUNNER_TEMP/vcpkg"
+
+      - name: One release version everywhere
+        run: node scripts/version.js
+
+      - name: Browser extension
+        run: |
+          node scripts/make-icons.js
+          node scripts/check-extension.js
+          node --test test-support/extension/policy.test.js test-support/extension/pack.test.js test-support/extension/compat.test.js
+          node --test extensions/tests/background.test.js extensions/tests/evidence.test.js extensions/tests/native.test.js extensions/tests/panel.test.js extensions/tests/sources.test.js
+
+      - name: Renderer dependencies
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Renderer (types, tests)
+        working-directory: apps/desktop
+        run: |
+          npx tsc -p tsconfig.web.json --noEmit
+          npx vitest run
+
+      # The shell compiles against the built pages and the staged Native
+      # Messaging host (an externalBin), exactly as `tauri build` prepares
+      # them. The host is a debug build: nothing here is packaged.
+      - name: Stage the shell's inputs
+        working-directory: apps/desktop
+        run: |
+          node scripts/stage-sidecars.mjs --debug
+          npm run tauri:build-renderer
+
+      # The media helpers the real-helper tests prove (FFmpeg, yt-dlp,
+      # QuickJS, Deno), at their pinned builds, every file checked against its
+      # SHA-256 (scripts/fetch-helpers.mjs); kept between runs, keyed on the
+      # pins. Without them those tests fail, by design (TEST-H1).
+      - name: Media helpers cache
+        uses: actions/cache@v4
+        with:
+          path: helpers-cache
+          key: media-helpers-${{ hashFiles('scripts/media-bundle.json', 'scripts/media-dev-helpers.json') }}
+
+      - name: Media helpers (pinned, verified)
+        run: node scripts/fetch-helpers.mjs --out "${{ github.workspace }}\helpers-cache"
+
+      - name: Workspace tests
+        shell: bash
+        env:
+          VOLTGET_DEV_HELPERS: ${{ github.workspace }}\helpers-cache
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee cargo-test.log
+
+      # The real-helper tests ran with the helpers and passed: none missing,
+      # short or skipped.
+      - name: Real-helper tests ran
+        if: always()
+        run: node scripts/check-helper-tests.mjs cargo-test.log
+
+      - name: Desktop shell tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --no-fail-fast

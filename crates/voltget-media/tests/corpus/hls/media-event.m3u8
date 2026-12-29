@@ -1,0 +1,13 @@
+#EXTM3U
+# Corpus: EVENT playlist still running (it only grows; the start stays).
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:6
+#EXT-X-PLAYLIST-TYPE:EVENT
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-PROGRAM-DATE-TIME:2026-10-03T12:00:00.000Z
+#EXTINF:6.0,
+e0.ts
+#EXTINF:6.0,
+e1.ts
+#EXTINF:6.0,
+e2.ts

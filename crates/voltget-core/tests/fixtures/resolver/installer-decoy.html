@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Resolver corpus. Class: a decoy dressed as the download. The big button
+     carries a download attribute with the file's name, but its link is
+     served as "Setup.exe" (Content-Disposition); the plain mirror link
+     carries the file's identifier and is served as the file's own name.
+     Expected: landing_page, high, the mirror. The installer is never taken
+     (before: the installer led by 15 points, so a new download was refused
+     as low confidence and a resumed one was offered the installer). -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>report-2026.zip - Lumen Share</title>
+</head>
+<body>
+<h1>report-2026.zip</h1>
+<p>Size: 1 MB. Uploaded 3 October 2026.</p>
+<a class="download-button big" href="/get/fast" download="report-2026.zip">Download</a>
+<p>Slow? Use the <a href="/files/Ab12cd34/get">mirror</a>.</p>
+</body>
+</html>

@@ -1,0 +1,9 @@
+#EXTM3U
+# Corpus: the encoder restarted: sequence numbers went back, new names.
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:0
+#EXTINF:4.0,
+restart-0.ts
+#EXTINF:4.0,
+restart-1.ts

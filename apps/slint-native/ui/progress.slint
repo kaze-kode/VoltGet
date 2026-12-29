@@ -1,0 +1,1390 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// A download's Progress window (windows/ProgressWindow.tsx, ProgressChrome,
+// ProgressTelemetry) in its compact size, and the completion window it
+// becomes (GUI-018). Values, paths and series come from the shell
+// (src/progress.rs); the wings are laid out here from the figures' sizes, as
+// ProgressHero measures them.
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, CaptionBtn, VoltMark, WindowEdge, HRow, VCol, Txt, Bdi, Field, Checkbox } from "widgets.slint";
+import { Icons } from "main.slint";
+
+export struct WingPath { d0: string, d1: string, d2: string, d3: string, dots: string, yellow: bool, left: bool, o: float, w: float }
+// A network the rail names (.pw-rail-nets li): its kind (0 wired, 1 Wi-Fi, 2 mobile), its name, its own
+// speed or its state word, the tone (0 active, 1 idle, 2 busy, 3 out) and what a screen reader reads.
+export struct RailNet { kind: int, name: string, value: string, tone: int, a11y: string }
+// One carrying network's share of what they carry together (.pw-share i); the first is the lead.
+export struct RailShare { share: float, lead: bool }
+// One network's line on the graph (.pw-line-net nK).
+export struct GraphLine { commands: string, k: int }
+// A legend item (.pw-legend li): k -1 is the total, else the network's line style nK.
+export struct LegendItem { k: int, text: string }
+export struct LegendRow { items: [LegendItem] }
+// One item of a torrent's context line (.pw-ctx-item): its icon (0 uploaded, 1 peers, 2 seeds, 3 seeding
+// time), its label and its value (a dash while not known).
+export struct CtxItem { icon: int, label: string, value: string }
+// A fact of More Details (.pw-md-facts, .pw-details): its label and its value (a dash while not known).
+export struct DetailRow { label: string, value: string }
+// One network of More Details' table (NetworkTable): its whole name and local address, its kind, what it
+// is doing (tone as RailNet's), its OWN speed, its share of what the networks carry together, and an HTTP
+// download's requests in flight on it; a dash where there is nothing to say.
+export struct NetRow { name: string, ip: string, kind: string, state: string, tone: int, speed: string, share: string, requests: string }
+
+// A stroked Path drawn on a box `box-w` × `box-h` at (`at-x`, `at-y`), its commands in that box's own pixels,
+// unscaled whatever its stroke (round 94). Slint fits a Path's viewbox into the Path's size LESS its stroke width,
+// keeping the aspect ratio (`fit: contain`, i-slint-core items/path.rs `fitted_path_events`): over one box a 7 px
+// stroke and a 2.2 px one landed at different scales and places (the graph's offset "shadow", the line squeezed
+// towards the middle). The Path is made one stroke larger and set back half a stroke, so the fitted box is exactly
+// the plot, and `fill` keeps it from being shrunk to an aspect ratio.
+component PlotPath inherits Path {
+    in property <length> box-w;
+    in property <length> box-h;
+    in property <length> at-x: 0;
+    in property <length> at-y: 0;
+    x: root.at-x - self.stroke-width / 2;
+    y: root.at-y - self.stroke-width / 2;
+    width: root.box-w + self.stroke-width;
+    height: root.box-h + self.stroke-width;
+    viewbox-width: root.box-w / 1px;
+    viewbox-height: root.box-h / 1px;
+    fit: fill;
+}
+
+// One item of a torrent's context line (.pw-ctx-item: the icon --pw-text-3, 6 px, the label --pw-text-2, the value
+// 600; a 3 px dot 12 px either side before every item but a line's first). Round 99: one component for the line's
+// rows and its measure; `shown` false leaves it empty (no width) in a row that does not hold it.
+component CtxCell inherits HRow {
+    in property <CtxItem> it;
+    in property <bool> dot;
+    in property <bool> shown: true;
+    in property <length> fs;
+    spacing: 6px;
+    if root.shown && root.dot: HRow { layout-order: I18n.rtl ? -1000 : 0; pad-start: 12px; pad-end: 6px; VerticalLayout { alignment: center; Rectangle { width: 3px; height: 3px; border-radius: 1px; background: Theme.pw-text-3; } } }
+    if root.shown: VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+        alignment: center;
+        Icon {
+            source: root.it.icon == 0 ? @image-url("icons/upload.svg") : root.it.icon == 1 ? @image-url("icons/users.svg") : root.it.icon == 2 ? @image-url("icons/user-check.svg") : @image-url("icons/clock.svg");
+            size: 16px;
+            tint: Theme.pw-text-3;
+        }
+    }
+    if root.shown: Txt { layout-order: I18n.rtl ? -3000 : 0; text: root.it.label; font-size: root.fs; color: Theme.pw-text-2; vertical-alignment: center; }
+    if root.shown: Txt { layout-order: I18n.rtl ? -4000 : 0; text: root.it.value; font-size: root.fs; font-weight: 600; color: Theme.pw-text; vertical-alignment: center; }
+}
+
+// .pw2 .btn: the product's rounded rectangle at the Progress window's size.
+component PwButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <bool> chevron;
+    // a disclosure (<button aria-expanded>, .pw-chevron): its chevron turns up while what it shows is open
+    in property <bool> expandable;
+    in property <bool> expanded;
+    in property <length> min-w: 0;
+    // .pw2 .tool-buttons .btn: --pw-btn-h, --pw-btn-px a side inside its 1 px edge, --pw-btn-fs
+    in property <length> btn-h: 34px;
+    in property <length> btn-px: 14px;
+    in property <length> btn-fs: 12.5px;
+    // the completion window's buttons: 30 px, 13.5 px words, 12 px a side, 6 px gaps
+    in property <bool> compact;
+    // .tool-buttons.is-snug .btn: 8 px a side, where the completion window's row would not fit (round 98, R2)
+    in property <bool> snug;
+    // 1 .cw-close (quiet: its own fill, the words --pw-text-2), 2 .cw-details-toggle (no fill, 10 px a side)
+    in property <int> tone;
+    // round 94: only the icon, where the row has no room for the words (they stay its accessible name)
+    in property <bool> icon-only;
+    // round 94: a destructive step about to happen (Cancel armed): its words and edge in the error colour
+    in property <bool> danger;
+    callback clicked;
+    property <length> px: compact ? (snug ? 8px : tone == 2 ? 10px : 12px) : icon-only ? (btn-h - 18px) / 2 - 1px : btn-px;
+    height: compact ? 30px : btn-h;
+    min-width: max(icon-only ? 0px : min-w, row.preferred-width + 2 * px + 2px);
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: primary ? Theme.pw-yellow : danger ? Theme.error : Theme.pw-btn-edge;
+    background: primary ? (ta.pressed ? Theme.accent-press : ta.has-hover ? Theme.accent-hover : Theme.pw-yellow) : (ta.has-hover && enabled ? Theme.pw-btn-hover : tone == 1 ? Theme.cw-quiet : tone == 2 ? transparent : Theme.pw-btn);
+    opacity: enabled ? 1 : 0.55;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-expandable: expandable;
+    accessible-expanded: expanded;
+    accessible-action-default => { if (enabled) { root.clicked(); } }
+    // round 94: an expandable button (More Details) has no Invoke in UI Automation, only Expand
+    accessible-action-expand => { if (enabled && expandable && !expanded) { root.clicked(); } }
+    // round 94: reachable by Tab, clicked by Space or Enter, with the product's focus ring (as Btn in widgets.slint)
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (!root.enabled) { return reject; }
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    row := HRow {
+        align: center;
+        spacing: compact ? 6px : 8px;
+        if has-icon: VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: icon; size: 18px; tint: primary ? Theme.on-accent : danger ? Theme.error : Theme.pw-text; } }
+        if !icon-only: Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0; text: root.text; vertical-alignment: center; font-size: compact ? 13.5px : btn-fs; font-weight: primary ? 600 : Theme.medium; color: primary ? Theme.on-accent : danger ? Theme.error : tone == 1 && !ta.has-hover ? Theme.pw-text-2 : Theme.pw-text; }
+        if chevron && !icon-only: VerticalLayout { layout-order: I18n.rtl ? -3000 : 0; alignment: center; Icon { source: root.expanded ? @image-url("icons/chevron-up.svg") : @image-url("icons/chevron-down.svg"); size: 16px; tint: Theme.pw-text; } }
+    }
+    if fs.has-focus && fs.enabled: Rectangle {
+        border-radius: Theme.r2;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+    // round 98: on the primary button the ring is its own yellow; a second one inside it can be seen
+    if fs.has-focus && fs.enabled && primary: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: Theme.r2 - 2px;
+        border-width: 1px;
+        border-color: Theme.on-accent;
+    }
+}
+
+// .pw-fig: an icon tile beside its words (an uppercase label, a value), the activity bars under the words.
+// Its sizes are the window's size class (.tool.pw2 --pw-tile, --pw-fig-gap, --pw-fig-label, --pw-fig-value,
+// --pw-bars-mt).
+component Figure inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> value;
+    in property <bool> gauge;
+    in property <string> bars-normal;
+    in property <string> bars-hot;
+    in property <string> bars-empty;
+    in property <bool> has-bars;
+    in property <length> tile: 38px;
+    in property <length> gap: 12px;
+    in property <length> label-fs: 11px;
+    in property <length> value-fs: 22px;
+    in property <length> bars-mt: 6px;
+    // round 94: nothing flows (paused, stopped, failed, not yet started): the words dimmed, the value a dash
+    in property <bool> idle;
+    out property <length> text-w: txt.preferred-width;
+    // the words: the label's line (1.4), 2 px, the value's (1.1; the speed limit's 24 px button beside the speed)
+    property <length> value-h: gauge ? max(24px, value-fs * 1.1) : value-fs * 1.1;
+    property <length> words-h: label-fs * 1.4 + 2px + value-h;
+    width: lay.preferred-width;
+    height: lay.preferred-height;
+    lay := HRow {
+        spacing: root.gap;
+        align: start;
+        // the tile, centred on the words (not on the bars)
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: start;
+            padding-top: max(0px, (root.words-h - root.tile) / 2);
+            Rectangle {
+                width: root.tile;
+                height: root.tile;
+                border-radius: Theme.r2;
+                border-width: 1px;
+                border-color: Theme.pw-tile-edge;
+                background: Theme.pw-tile-bg;
+                Icon { source: icon; size: 20px; tint: Theme.pw-text; }
+            }
+        }
+        txt := VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+            alignment: start;
+            spacing: 2px;
+            Txt { height: root.label-fs * 1.4; vertical-alignment: center; text: root.label; font-size: root.label-fs; font-weight: Theme.medium; letter-spacing: Theme.caseless-fig ? 0 : root.label-fs * 0.08; color: Theme.pw-text-2; }
+            HRow {
+                height: root.value-h;
+                spacing: 8px;
+                Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.value; font-size: root.value-fs; font-weight: 600; color: root.idle ? Theme.pw-text-3 : Theme.pw-text; vertical-alignment: center; }
+                // .pw-limit: a 24 px button, its icon in it
+                if gauge: VerticalLayout { layout-order: I18n.rtl ? -2000 : 0; alignment: center; Rectangle { width: 24px; height: 24px; Icon { source: @image-url("icons/gauge.svg"); size: 18px; tint: Theme.pw-text-2; } } }
+            }
+            // the activity bars (72 × 16), --pw-bars-mt under the words
+            if has-bars: Rectangle {
+                height: 16px + root.bars-mt - 2px;
+                PlotPath { at-y: root.bars-mt - 2px; box-w: 72px; box-h: 16px; commands: root.bars-empty; stroke: Theme.pw-stream-idle; stroke-width: 2.2px; }
+                PlotPath { at-y: root.bars-mt - 2px; box-w: 72px; box-h: 16px; commands: root.bars-normal; stroke: Theme.pw-stream-w; stroke-width: 2.2px; opacity: 0.85; }
+                PlotPath { at-y: root.bars-mt - 2px; box-w: 72px; box-h: 16px; commands: root.bars-hot; stroke: Theme.pw-yellow; stroke-width: 2.2px; }
+            }
+        }
+    }
+}
+
+// The brand V, filled from its foot to `level` (0..1).
+component VoltFill inherits Rectangle {
+    in property <float> level;
+    in property <bool> live;
+    property <string> v: "M0 0L268 445L227 445L349 574L469 445L438 445L637 176L545 176L697 0L508 0L375 267L461 267L342 445L339 320L187 0Z";
+    // the glow behind it while data flows
+    if live: Rectangle {
+        x: -root.width * 0.34; y: -root.height * 0.26;
+        width: root.width * 1.68; height: root.height * 1.37;
+        border-radius: self.height / 2;
+        background: @radial-gradient(circle, Theme.pw-yellow.transparentize(0.7) 0%, Theme.pw-yellow.transparentize(1) 70%);
+    }
+    Path { width: 100%; height: 100%; viewbox-width: 697; viewbox-height: 574; commands: root.v; fill: Theme.pw-mark-empty; opacity: live ? 1 : 0.88; }
+    Rectangle {
+        y: root.height * (1 - root.level);
+        height: root.height * root.level;
+        clip: true;
+        Path {
+            y: -root.height * (1 - root.level);
+            width: root.width; height: root.height;
+            viewbox-width: 697; viewbox-height: 574; commands: root.v;
+            fill: @linear-gradient(160deg, Theme.pw-mark-hi 0%, Theme.pw-mark 55%, Theme.pw-mark-lo 100%);
+        }
+    }
+    Path { width: 100%; height: 100%; viewbox-width: 697; viewbox-height: 574; commands: root.v; fill: transparent; stroke: Theme.pw-mark-edge; stroke-width: 0.75px; }
+}
+
+export component ProgressWindow inherits Window {
+    title: name + " — VoltGet";
+    icon: @image-url("icon-64.png");
+    // windows.rs: 724 × 384 inside, at least PROGRESS_MIN 708 × 368
+    preferred-width: 724px;
+    preferred-height: 384px;
+    min-width: 708px;
+    min-height: 368px;
+    background: Theme.pw-bg;
+    no-frame: true;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> is-max;
+    in property <bool> inactive;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in property <string> name;
+    in property <string> origin;
+    in property <string> status;
+    in property <int> tone;          // 0 active 1 ok 2 warn 3 error 4 neutral
+    // the hero's figures (src/progress.rs `Fig`): 0 DOWNLOAD, 1 UPLOAD, 2 CONNECTIONS, 3 SHARE RATIO. The start
+    // one is DOWNLOAD (a seeding torrent's UPLOAD); the end one a torrent's UPLOAD, an HTTP download's
+    // CONNECTIONS, a seeding torrent's SHARE RATIO
+    in property <int> start-kind: 0;
+    in property <string> start-value;
+    in property <int> end-kind: 2;
+    in property <string> end-value;
+    in property <bool> torrent;      // the context line is the swarm's (ctx-items), not the source's
+    in property <[CtxItem]> ctx-items;
+    in property <bool> seeding;      // a finished torrent seeding: Stop Seeding and Open in place of Stop and Pause
+    in property <bool> can-stop-seeding: true;
+    in property <string> rail-title; // "Volt Boost · 1 network active"
+    in property <bool> rail-boost;   // .pw-rail.is-boost (two networks or more carry it), else .is-state
+    in property <[RailNet]> rail-nets;       // up to two, each with its OWN speed
+    in property <string> rail-more;          // "+2": the other carrying networks
+    in property <string> rail-more-a11y;
+    in property <[RailShare]> rail-shares;   // while two or more carry
+    in property <string> rail-shares-a11y;
+    in property <bool> live;         // data is flowing
+    in property <float> fraction;
+    in property <string> percent;
+    in property <string> of-line;
+    in property <string> left-line;
+    in property <[float]> fills;
+    in property <string> context;
+    in property <string> health;
+    in property <int> health-tone;
+    // round 94: the health's own icon (Icons.health), as the list's Source column
+    in property <int> health-icon: 1;
+    in property <bool> paused;
+    in property <bool> can-pause: true;
+    in property <bool> can-stop: true;
+    in property <bool> can-stop-keep;   // a live recording that runs: Stop and Keep beside Cancel, and nowhere else
+    in property <string> bars-normal;
+    in property <string> bars-hot;
+    in property <string> bars-empty;
+    // a downloading torrent's UPLOAD figure has bars of its own
+    in property <string> end-bars-normal;
+    in property <string> end-bars-hot;
+    in property <string> end-bars-empty;
+    in property <string> graph-total;
+    in property <string> graph-marks;
+    in property <[GraphLine]> graph-nets;
+    in property <float> graph-w: 600;
+    in property <float> graph-h: 60;
+    in property <string> axis-top;
+    in property <string> axis-mid;
+    in property <string> axis-zero: "0"; // in the language's digits
+    in property <[LegendRow]> legend-rows;
+    in property <[WingPath]> wing-paths;
+    out property <length> hero-w: hero.width;
+    out property <length> hero-h: hero.height;
+    // both edges of each figure: which one faces the V depends on the direction
+    out property <length> sf-left: startfig.x;
+    out property <length> sf-right: startfig.x + startfig.width;
+    out property <length> sf-top: startfig.y;
+    out property <length> sf-bottom: startfig.y + startfig.height;
+    out property <length> ef-left: endfig.x;
+    out property <length> ef-right: endfig.x + endfig.width;
+    out property <length> ef-bottom: endfig.y + endfig.height;
+    out property <length> rail-left: rail.x;
+    out property <length> rail-right: rail.x + rail.width;
+    out property <length> rail-bottom: rail.y + rail.height;
+    out property <bool> rail-shown: root.rail-title != "" || root.rail-nets.length > 0;
+    // the V's box in the hero (round 94: the wings aim at it, no longer at a copy of its size in the shell)
+    out property <length> mark-x: hero.mark-left;
+    out property <length> mark-y: hero.mark-top;
+    out property <length> mark-w: hero.mark-w;
+    out property <length> mark-h: hero.mark-h;
+    out property <length> plot-w: graphbox.width;
+    out property <length> plot-h: graphbox.height;
+    // round 97: what the button row needs at the least, against the window's width (tests)
+    out property <length> buttons-min-w: buttons.min-width;
+    out property <length> win-w: root.width;
+    // round 97: what the hidden copy measures the row at, with every word (tests: it must be the row itself)
+    out property <length> measure-w: root.full-row-w;
+    out property <length> measure-adv-w: root.adv-words-w;
+    out property <length> measure-open-w: root.open-words-w;
+    out property <length> measure-details-w: root.details-words-w;
+    // More Details (ProgressDetails.tsx): under the compact part, which keeps the height it had when the
+    // panel opened (`base-h`, the window's height then); the window grows by at most DETAILS_MAX (360 px,
+    // src/progress.rs) to make room, and the panel scrolls past that.
+    in property <bool> details-open;
+    in property <length> base-h: 384px;
+    in property <string> details-dest;
+    in property <[DetailRow]> detail-rows;
+    in property <[NetRow]> net-rows;
+    // Files (ProgressDetails.tsx, read only: edited in Properties > Files): each file's name and "size · done",
+    // the count "(N)" for more than one, and a torrent's "no files yet" while it has none
+    in property <[DetailRow]> detail-files;
+    in property <string> files-count;
+    in property <string> files-note;
+    // The login box (RC2 issue 07, Properties' LoginBox) while the download waits for a login: in place of the hero
+    // and the graph, which have nothing to show then. As Properties': what it is for, "for the whole site" (empty:
+    // no site), the site refused the login given here too; the proxy's refusal offers the proxy's settings instead
+    in property <bool> login-shown;
+    in property <bool> login-proxy;
+    in property <bool> login-busy;
+    // Cancel works but while a login is on its way to the Core (never stuck on one it took)
+    in property <bool> login-can-cancel;
+    in property <string> login-help;
+    in property <string> login-site;
+    in property <string> login-note;
+    in-out property <string> login-user;
+    in-out property <string> login-pass;
+    in-out property <bool> login-for-site;
+    callback login-submit();
+    callback login-cancel();
+    callback login-proxy-settings();
+    // what the window grew by, or (maximised, no room) at most 360 px of what is over the window's minimum
+    property <length> details-h: !root.details-open ? 0px : max(root.height - root.base-h, min(360px, max(0px, root.height - 368px)));
+
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback pause-resume();
+    // Cancel Download (round 93): armed by a first click, done by a second
+    in-out property <bool> cancel-armed;
+    callback cancel-download();
+    // a live recording ends here and what it recorded is kept as the file
+    callback stop-keep();
+    callback open-folder();
+    callback more-details();
+    // the rail's "+N": More Details opens at its networks
+    callback show-networks();
+    callback advanced();
+    callback stop-seeding();
+    callback open-file();
+
+    // the networks' table into view, and the keyboard focus on it ("+N", once the window has grown)
+    public function reveal-networks() {
+        mdf.content-y = max(min(0px, mdf.height - mdf.content-height), min(0px, -nets.y));
+        netfs.focus();
+    }
+
+    // a figure's label and icon by its kind (FIGURE_ICON: arrow-down, arrow-up, layers, repeat)
+    pure function figure-label(kind: int) -> string {
+        return kind == 1 ? I18n.tu("progress.upload") : kind == 2 ? I18n.tu("progress.connections") : kind == 3 ? I18n.tu("torrent.ratio") : I18n.tu("progress.download");
+    }
+    pure function figure-icon(kind: int) -> image {
+        return kind == 1 ? @image-url("icons/arrow-up.svg") : kind == 2 ? @image-url("icons/layers.svg") : kind == 3 ? @image-url("icons/repeat.svg") : @image-url("icons/arrow-down.svg");
+    }
+
+    // ── the window's size class (desktop.css .tool.pw2 and its @media, in their order: roomy ≥ 920 × 580,
+    // narrow ≤ 810 px wide, short ≤ 460 px tall; the later wins). `pick(default, roomy, narrow, short)`,
+    // -1px where a class leaves the size as it was.
+    // round 94 (found on screen): the compact part's height, not the window's: More Details grows the window
+    // under a compact part that keeps its height, so the window's taller class overflowed it (the context line
+    // ran under the details' top line)
+    property <length> class-h: root.height - root.details-h;
+    property <bool> roomy: root.width >= 920px && root.class-h >= 580px;
+    property <bool> narrow: root.width <= 810px;
+    property <bool> short: root.class-h <= 460px;
+    pure function pick(d: length, r: length, n: length, s: length) -> length {
+        if (root.short && s != -1px) { return s; }
+        if (root.narrow && n != -1px) { return n; }
+        if (root.roomy && r != -1px) { return r; }
+        return d;
+    }
+    property <length> head-h: pick(52px, 62px, -1px, 44px);
+    property <length> head-pad: pick(14px, 18px, -1px, 13px);
+    property <length> logo-w: pick(32px, 40px, -1px, 28px);
+    property <length> logo-h: pick(27px, 34px, -1px, 24px);
+    property <length> name-fs: pick(15.5px, 18px, -1px, 14.5px);
+    property <length> origin-fs: pick(12px, 13px, -1px, 11.5px);
+    property <length> status-fs: pick(13px, 14px, -1px, 12.5px);
+    property <length> caption-h: pick(30px, 32px, -1px, 28px);
+    property <length> pad-x: pick(14px, 18px, 12px, -1px);
+    property <length> hero-min: pick(118px, 150px, -1px, 116px);
+    property <length> hero-max: pick(134px, 176px, -1px, 126px);
+    property <length> fig-top: pick(12px, 18px, -1px, 8px);
+    property <length> fig-inset: pick(4px, 10px, 0px, -1px);
+    property <length> fig-gap: pick(12px, 14px, 10px, -1px);
+    property <length> tile: pick(38px, 46px, 34px, 34px);
+    property <length> fig-label: pick(11px, 11.5px, -1px, -1px);
+    property <length> fig-value: pick(22px, 27px, 20px, 20px);
+    property <length> bars-mt: pick(6px, 8px, -1px, 4px);
+    property <length> rail-top: pick(6px, 10px, -1px, 4px);
+    property <length> rail-fs: pick(13px, 14px, 12.5px, -1px);
+    property <length> rail-net-fs: pick(12.5px, 13.5px, 12px, -1px);
+    property <length> rail-rule: pick(34px, 56px, 18px, -1px);
+    property <length> rail-room: pick(196px, 250px, 178px, -1px);
+    property <length> v-w: pick(86px, 129px, -1px, 74px);
+    property <length> v-h: pick(71px, 106px, -1px, 61px);
+    // round 94: the V's foot this far above the hero's foot (it hung 4-6 px into the graph, over the line)
+    property <length> v-bottom: pick(4px, 6px, -1px, 3px);
+    property <length> sum-mt: pick(-14px, -18px, -1px, -12px);
+    property <length> legend-mt: pick(18px, 26px, -1px, 14px);
+    property <length> legend-fs: pick(10.5px, 10.75px, -1px, -1px);
+    property <length> prog-mt: pick(16px, 20px, -1px, 16px);
+    property <length> pct-fs: pick(42px, 54px, -1px, 36px);
+    property <length> sub-fs: pick(13.5px, 16px, -1px, 12.5px);
+    property <float> sub-lh: root.short ? 1.18 : root.roomy ? 1.3 : 1.22;
+    property <length> of-mt: pick(1px, 4px, -1px, 0px);
+    property <length> range-mt: pick(6px, 10px, -1px, 5px);
+    property <length> range-mx: pick(40px, 50px, 28px, -1px);
+    property <length> seg-h: pick(12px, 14px, -1px, 10px);
+    property <length> ctx-mt: pick(8px, 12px, -1px, 6px);
+    property <length> ctx-fs: pick(12.5px, 13.5px, -1px, 12px);
+    property <length> btn-h: pick(34px, 38px, -1px, 30px);
+    property <length> btn-fs: pick(12.5px, 14px, -1px, 12px);
+    property <length> btn-px: pick(14px, 18px, 11px, -1px);
+    property <length> btn-gap: pick(8px, 10px, 6px, -1px);
+    property <length> bar-pt: pick(10px, 14px, -1px, 6px);
+    property <length> bar-pb: pick(12px, 16px, -1px, 8px);
+    property <length> bar-px: pick(14px, 18px, 12px, -1px);
+    property <length> primary-min: pick(108px, 130px, -1px, -1px);
+
+    // the button row's measures (round 94/97, with the row's measure below, `measure`)
+    property <length> full-row-w: measure.min-width;
+    property <length> adv-words-w: m-adv.min-width - root.btn-h;
+    property <length> open-words-w: m-open.min-width - root.btn-h;
+    property <length> details-words-w: m-details.min-width - root.btn-h;
+    property <bool> tight: root.full-row-w > root.width;
+    property <bool> tight-open: root.full-row-w - root.adv-words-w > root.width;
+    property <bool> tighter: root.full-row-w - root.adv-words-w - root.open-words-w > root.width;
+    property <bool> tightest: root.full-row-w - root.adv-words-w - root.open-words-w - root.details-words-w > root.width;
+    // round 99: a torrent's context line on one line, measured (its least width, as it is laid out); past the body's
+    // width it breaks into two (the first holds the first half of the items, rounded up)
+    property <bool> ctx-wrap: root.torrent && ctx-measure.min-width > root.width - 2 * root.pad-x;
+    property <int> ctx-split: root.ctx-wrap ? Math.floor((root.ctx-items.length + 1) / 2) : root.ctx-items.length;
+
+    // Round 99: Escape closes the window wherever the keyboard is, as every other tool window (Frame.tsx: Escape
+    // closes a cancellable window; ProgressWindow.tsx leaves it so). It had no key handler: Escape did nothing,
+    // as the window opened and on every button. A focused button takes its own Space and Enter; the rest of
+    // the keys come here. Not a Tab stop of its own.
+    forward-focus: keys;
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        // ── the title area (.pw-chrome): the logo, 12 px, the name over the source (2 px apart); the captions at
+        // the end, the state's line straight under them (it may run past the bar's foot, as in the reference)
+        chrome := Rectangle {
+            y: 0;
+            height: root.head-h;
+            background: Theme.pw-head;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.pw-line; }
+            HRow {
+                height: parent.height - 1px;
+                pad-start: root.head-pad;
+                spacing: 12px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; VoltMark { width: root.logo-w; height: root.logo-h; } }
+                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                    alignment: center;
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    // <bdi class="pw-name">: a Latin name starts at the left in an Arabic window too
+                    Bdi { height: root.name-fs * 1.3; vertical-alignment: center; text: root.name; font-size: root.name-fs; font-weight: 600; color: Theme.pw-text; overflow: elide; }
+                    HRow {
+                        height: root.origin-fs * 1.4;
+                        spacing: 7px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/cloud.svg"); size: 16px; tint: Theme.pw-source; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.origin; font-size: root.origin-fs; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                        Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                    }
+                }
+                VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                    alignment: start;
+                    HRow {
+                        align: end;
+                        CaptionBtn { layout-order: I18n.rtl ? -1000 : 0; kind: 0; h: root.caption-h; text-color: Theme.pw-text; inactive: root.inactive; label: I18n.t("chrome.minimize"); clicked => { root.minimize(); } }
+                        CaptionBtn { layout-order: I18n.rtl ? -2000 : 0; kind: root.is-max ? 2 : 1; h: root.caption-h; text-color: Theme.pw-text; inactive: root.inactive; hot: root.max-hot; down: root.max-down; label: root.is-max ? I18n.t("chrome.restore") : I18n.t("chrome.maximize"); clicked => { root.toggle-maximize(); } }
+                        CaptionBtn { layout-order: I18n.rtl ? -3000 : 0; kind: 3; h: root.caption-h; text-color: Theme.pw-text; inactive: root.inactive; last: true; maximized: root.is-max; label: I18n.t("common.close"); clicked => { root.close-request(); } }
+                    }
+                }
+            }
+            // .pw-status: the dot, 8 px, the state; --pw-head-pad from the end
+            status-row := HRow {
+                x: I18n.rtl ? root.head-pad : parent.width - self.width - root.head-pad;
+                y: root.caption-h;
+                width: self.preferred-width;
+                height: root.status-fs * 1.4;
+                spacing: 8px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    Rectangle {
+                        width: 10px; height: 10px; border-radius: 5px;
+                        background: root.tone == 0 ? Theme.pw-yellow : root.tone == 1 ? Theme.ok : root.tone == 2 ? Theme.warn : root.tone == 3 ? Theme.error : Theme.text-3;
+                        drop-shadow-blur: root.tone == 0 ? 6px : 0;
+                        drop-shadow-color: Theme.pw-yellow.transparentize(0.45);
+                    }
+                }
+                Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.status; font-size: root.status-fs; color: root.tone == 3 ? Theme.error : Theme.pw-text; vertical-alignment: center; }
+            }
+        }
+
+        // ── the body (.pw2 .tool-body, a grid): hero minmax(--pw-hero-min, --pw-hero-max), the graph (at least
+        // 36 px, the rest), the summary, the range bar, the context; 2 px above, --pw-pad-x a side
+        body := VCol {
+            y: chrome.height;
+            // More Details takes its room under the compact part, which stays as it was
+            height: root.height - chrome.height - buttons.height - root.details-h;
+            pad-start: root.pad-x;
+            pad-end: root.pad-x;
+            padding-top: 2px;
+            spacing: 0;
+            // hero: as tall as it may be while the graph keeps its floor
+            hero := Rectangle {
+                visible: !root.login-shown;
+                min-height: root.hero-min;
+                max-height: root.hero-max;
+                preferred-height: root.hero-max;
+                vertical-stretch: 0;
+                property <length> mark-w: root.v-w;
+                property <length> mark-h: root.v-h;
+                property <length> mark-left: (self.width - mark-w) / 2;
+                property <length> mark-top: self.height - root.v-bottom - mark-h;
+                // the wings (wingStreams): paths from the shell, measured on these boxes
+                // Each curve in four solid pieces of rising opacity: the fade-in a
+                // gradient stroke gives in the WebView2 build (the software renderer
+                // strokes with a solid colour).
+                for st in root.wing-paths: Rectangle {
+                    x: 0; y: 0; width: hero.width; height: hero.height;
+                    property <color> c: !root.live ? Theme.pw-stream-idle : st.yellow ? Theme.pw-yellow : Theme.pw-stream-w;
+                    opacity: st.o * (root.live ? 1 : 0.55);
+                    for piece[i] in [st.d0, st.d1, st.d2, st.d3]: PlotPath {
+                        box-w: parent.width; box-h: parent.height;
+                        commands: piece;
+                        opacity: i == 0 ? 0.12 : i == 1 ? 0.4 : i == 2 ? 0.75 : 1;
+                        stroke: parent.c;
+                        stroke-width: st.w * 1px;
+                        stroke-line-cap: round;
+                    }
+                }
+                for st in root.wing-paths: Path {
+                    x: 0; y: 0; width: hero.width; height: hero.height;
+                    viewbox-width: hero.width / 1px; viewbox-height: hero.height / 1px;
+                    commands: st.dots;
+                    opacity: st.o * (root.live ? 1 : 0.55);
+                    fill: !root.live ? Theme.pw-stream-idle : st.yellow ? Theme.pw-yellow : Theme.pw-stream-w;
+                }
+                // the figures sit at the hero's start and end (download speed at the right under dir=rtl)
+                startfig := Figure {
+                    x: I18n.rtl ? hero.width - self.width - root.fig-inset : root.fig-inset;
+                    y: root.fig-top;
+                    tile: root.tile; gap: root.fig-gap; label-fs: root.fig-label; value-fs: root.fig-value; bars-mt: root.bars-mt;
+                    icon: root.figure-icon(root.start-kind);
+                    label: root.figure-label(root.start-kind);
+                    value: root.start-value;
+                    // the speed limit belongs to the download's own speed
+                    gauge: root.start-kind == 0;
+                    idle: !root.live && !root.seeding;
+                    // round 94: the bars are the last 20 s of the line; frozen while nothing flows, they only repeated the graph
+                    has-bars: root.live;
+                    bars-normal: root.bars-normal; bars-hot: root.bars-hot; bars-empty: root.bars-empty;
+                }
+                endfig := Figure {
+                    x: I18n.rtl ? root.fig-inset : hero.width - self.width - root.fig-inset;
+                    y: root.fig-top;
+                    tile: root.tile; gap: root.fig-gap; label-fs: root.fig-label; value-fs: root.fig-value; bars-mt: root.bars-mt;
+                    icon: root.figure-icon(root.end-kind);
+                    label: root.figure-label(root.end-kind);
+                    value: root.end-value;
+                    idle: !root.live && !root.seeding;
+                    has-bars: root.end-kind == 1 && root.live;
+                    bars-normal: root.end-bars-normal; bars-hot: root.end-bars-hot; bars-empty: root.end-bars-empty;
+                }
+                // .pw-rail: Volt Boost's line and the networks under it (5 px apart), centred above the V
+                rail := VerticalLayout {
+                    x: (hero.width - self.width) / 2;
+                    y: root.rail-top;
+                    width: min(self.preferred-width, hero.width - 2 * root.rail-room);
+                    height: self.preferred-height;
+                    spacing: 5px;
+                    visible: root.rail-shown;
+                    // .pw-rail-title (8 px gaps); combining networks: the zap and a rule either side (6 px out)
+                    if root.rail-title != "": HRow {
+                        height: root.rail-fs * 1.4;
+                        align: center;
+                        spacing: 8px;
+                        if root.rail-boost: HRow { layout-order: I18n.rtl ? -1000 : 0; pad-start: 6px; pad-end: 6px; VerticalLayout { alignment: center; Rectangle { width: root.rail-rule; height: 1px; background: Theme.pw-text-3.transparentize(0.45); } } }
+                        if root.rail-boost: VerticalLayout { layout-order: I18n.rtl ? -1500 : 0; alignment: center; Icon { source: @image-url("icons/zap.svg"); size: 18px; tint: Theme.pw-yellow; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.rail-title; font-size: root.rail-fs; color: root.rail-boost ? Theme.pw-text : Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                        if root.rail-boost: HRow { layout-order: I18n.rtl ? -3000 : 0; pad-start: 6px; pad-end: 6px; VerticalLayout { alignment: center; Rectangle { width: root.rail-rule; height: 1px; background: Theme.pw-text-3.transparentize(0.45); } } }
+                    }
+                    // .pw-rail-nets (20 px apart): each li the icon of its kind, 7 px, the name (--pw-text-2), then its
+                    // own speed (500) while it carries bytes, else its state word (.is-busy yellow, .is-out warn);
+                    // "+N" for the other carrying networks, a quiet number that opens More Details at its networks
+                    if root.rail-nets.length > 0: HRow {
+                        height: root.rail-net-fs * 1.4;
+                        align: center;
+                        spacing: 20px;
+                        for n[i] in root.rail-nets: Rectangle {
+                            layout-order: I18n.rtl ? -(1000 + i) : 0;
+                            width: nrow.preferred-width;
+                            accessible-role: text;
+                            accessible-label: n.a11y;
+                            nrow := HRow {
+                                spacing: 7px;
+                                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center;
+                                    Icon {
+                                        source: n.kind == 1 ? @image-url("icons/wifi.svg") : n.kind == 2 ? @image-url("icons/signal.svg") : @image-url("icons/ethernet-port.svg");
+                                        size: 16px;
+                                        tint: n.tone == 1 || n.tone == 3 ? Theme.pw-text-3 : Theme.pw-text;
+                                    }
+                                }
+                                Txt { layout-order: I18n.rtl ? -2000 : 0; accessible-role: none; text: n.name; font-size: root.rail-net-fs; color: Theme.pw-text-2; vertical-alignment: center; }
+                                Txt { layout-order: I18n.rtl ? -3000 : 0; accessible-role: none; text: n.value; font-size: root.rail-net-fs; font-weight: n.tone == 0 ? 500 : 400;
+                                    color: n.tone == 0 ? Theme.pw-text : n.tone == 2 ? Theme.pw-yellow : n.tone == 3 ? Theme.warn : Theme.pw-text-2;
+                                    vertical-alignment: center; }
+                            }
+                        }
+                        if root.rail-more != "": Rectangle {
+                            layout-order: I18n.rtl ? -100000 : 0;
+                            width: more-txt.preferred-width;
+                            accessible-role: button;
+                            accessible-label: root.rail-more-a11y;
+                            accessible-action-default => { root.show-networks(); }
+                            more-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-networks(); } }
+                            more-txt := Text { accessible-role: none; text: root.rail-more; font-size: root.rail-net-fs; font-weight: 500; color: more-ta.has-hover ? Theme.pw-text : Theme.pw-text-2; vertical-alignment: center; }
+                        }
+                    }
+                    // .pw-share: each carrying network's share of what they carry together (2 px, 3 px gaps, at least
+                    // 6 px each; the lead Volt yellow, the rest slate), never a completion bar
+                    if root.rail-shares.length >= 2: Rectangle {
+                        height: 2px;
+                        min-width: 160px;
+                        accessible-role: text;
+                        accessible-label: root.rail-shares-a11y;
+                        HorizontalLayout {
+                            spacing: 3px;
+                            for s[i] in root.rail-shares: Rectangle {
+                                layout-order: I18n.rtl ? -(1000 + i) : 0;
+                                horizontal-stretch: s.share;
+                                min-width: 6px;
+                                border-radius: 1px;
+                                background: s.lead ? Theme.pw-yellow : Theme.pw-net-2;
+                            }
+                        }
+                    }
+                }
+                VoltFill {
+                    x: hero.mark-left; y: hero.mark-top; width: hero.mark-w; height: hero.mark-h;
+                    level: root.fraction;
+                    live: root.live;
+                }
+            }
+            // the graph (.pw-graph): what the hero and the rows under it leave, at least 36 px
+            graphbox := Rectangle {
+                visible: !root.login-shown;
+                min-height: 36px;
+                vertical-stretch: 1;
+                property <float> pad: 6;
+                // the axis labels' gutter: GRAPH_GUTTER in src/progress.rs (a test keeps them equal)
+                property <float> gutter: 94;
+                property <float> pw: self.width / 1px - self.gutter;
+                property <float> ph: self.height / 1px;
+                for f in [0, 0.25, 0.5, 0.75, 1]: Rectangle {
+                    x: 0; width: graphbox.pw * 1px;
+                    y: (graphbox.ph - graphbox.pad - f * (graphbox.ph - graphbox.pad * 2)) * 1px;
+                    height: 1px;
+                    background: transparent;
+                    // dashed 3 5
+                    for i in 80: Rectangle { x: i * 8px; width: 3px; height: 1px; visible: self.x < graphbox.pw * 1px; background: f == 0 ? Theme.pw-grid-base : Theme.pw-grid; }
+                }
+                for i in 13: Rectangle {
+                    x: (graphbox.pw / 12 * i) * 1px; width: 1px;
+                    y: graphbox.pad * 1px; height: (graphbox.ph - graphbox.pad * 2) * 1px;
+                    for k in 30: Rectangle { y: k * 8px; height: 3px; width: 1px; visible: self.y < parent.height; background: Theme.pw-grid; }
+                }
+                // .pw-line-net nK: one line per network under the total (n0/n2 slate 1, n1/n3 slate 2; a Path has no
+                // dash, so n2/n3 are fainter instead)
+                // every line on the same box, unscaled (PlotPath): the glow, the line and its marks coincide
+                for g in root.graph-nets: PlotPath { box-w: graphbox.width; box-h: graphbox.height; commands: g.commands; stroke: g.k == 1 || g.k == 3 ? Theme.pw-net-2 : Theme.pw-net-1; stroke-width: 1.4px; opacity: g.k >= 2 ? 0.6 : 0.9; }
+                PlotPath { box-w: graphbox.width; box-h: graphbox.height; commands: root.graph-total; stroke: Theme.pw-yellow; stroke-width: 6px; opacity: root.live ? 0.14 : 0.08; }
+                PlotPath { box-w: graphbox.width; box-h: graphbox.height; commands: root.graph-total; stroke: Theme.pw-yellow; stroke-width: 2.2px; opacity: root.live ? 1 : 0.6; }
+                PlotPath { box-w: graphbox.width; box-h: graphbox.height; commands: root.graph-marks; stroke: Theme.pw-yellow; stroke-width: 4.6px; stroke-line-cap: round; opacity: root.live ? 1 : 0.6; }
+                Txt { x: (graphbox.pw + 10) * 1px; y: (graphbox.pad - 4) * 1px; text: root.axis-top; font-size: 11px; color: Theme.pw-axis; }
+                // round 94: under 44 px (the shortest window) the middle mark would touch the others
+                Txt { x: (graphbox.pw + 10) * 1px; y: (graphbox.ph / 2 - 6) * 1px; visible: graphbox.ph >= 44; text: root.axis-mid; font-size: 11px; color: Theme.pw-axis; }
+                Txt { x: (graphbox.pw + 10) * 1px; y: (graphbox.ph - graphbox.pad - 8) * 1px; text: root.axis-zero; font-size: 11px; color: Theme.pw-axis; }
+            }
+            // the summary (.pw-sum, --pw-sum-mt over the graph's foot): the legend at the start, the progress centred
+            Rectangle {
+                property <length> prog-h: root.prog-mt + root.pct-fs + root.of-mt + 2 * root.sub-fs * root.sub-lh;
+                property <length> legend-h: root.legend-mt + max(1, root.legend-rows.length) * root.legend-fs * 1.4 + max(0, root.legend-rows.length - 1) * 3px;
+                // its own height, not its children's: they start --pw-sum-mt above it, over the graph's foot
+                property <length> own-h: max(prog-h, legend-h) + root.sum-mt;
+                min-height: own-h;
+                max-height: own-h;
+                // .pw-progress: the percentage (lines of 1), the sizes and what is left (--pw-sub, --pw-sub-lh)
+                VerticalLayout {
+                    y: root.sum-mt;
+                    height: parent.prog-h;
+                    alignment: start;
+                    padding-top: root.prog-mt;
+                    Txt { height: root.pct-fs; text: root.percent; font-size: root.pct-fs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; color: Theme.pw-text; }
+                    Rectangle { height: root.of-mt; }
+                    Txt { height: root.sub-fs * root.sub-lh; text: root.of-line; font-size: root.sub-fs; horizontal-alignment: center; vertical-alignment: center; color: Theme.pw-text; }
+                    // round 94: a failure's reason can be a sentence: it ends in "…" rather than past the window
+                    Txt { height: root.sub-fs * root.sub-lh; text: root.left-line; font-size: root.sub-fs; horizontal-alignment: center; vertical-alignment: center; color: root.tone == 3 ? Theme.error : Theme.pw-text; overflow: elide; }
+                }
+                // .pw-legend: items 12 px apart (lines 3 px apart), each its mark, 5 px, its words; at the start (6 px in)
+                VerticalLayout {
+                    x: I18n.rtl ? parent.width - self.width - 6px : 6px;
+                    y: root.sum-mt + root.legend-mt;
+                    width: self.preferred-width;
+                    height: self.preferred-height;
+                    spacing: 3px;
+                    for row in root.legend-rows: HRow {
+                        height: root.legend-fs * 1.4;
+                        align: start;
+                        spacing: 12px;
+                        for it[i] in row.items: HRow { layout-order: I18n.rtl ? -(1000 + i) : 0;
+                            spacing: 5px;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center;
+                                // the total: 20 × 3 px Volt yellow
+                                if it.k < 0: Rectangle { width: 20px; height: 3px; border-radius: 2px; background: Theme.pw-yellow; }
+                                // a network: its line's colour (1.5 px); the first with a 5 px point 3 px in
+                                if it.k >= 0: Rectangle {
+                                    width: 18px;
+                                    height: 5px;
+                                    Rectangle { y: 1.75px; height: 1.5px; background: it.k == 1 || it.k == 3 ? Theme.pw-net-2 : Theme.pw-net-1; opacity: it.k >= 2 ? 0.6 : 1; }
+                                    if it.k == 0: Rectangle { x: 3px; width: 5px; height: 5px; border-radius: 2.5px; background: Theme.pw-net-1; }
+                                }
+                            }
+                            Txt { layout-order: I18n.rtl ? -2000 : 0; text: it.text; font-size: root.legend-fs; color: Theme.pw-text-2; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+            // the range bar (.pw-range, --pw-range-mt above, --pw-range-mx a side): 3 × 4 px inside its 1 px edge;
+            // 120 slices 2 px apart, --pw-seg-h tall
+            HorizontalLayout {
+                padding-left: root.range-mx;
+                padding-right: root.range-mx;
+                padding-top: root.range-mt;
+                Rectangle {
+                    height: root.seg-h + 8px;
+                    border-radius: self.height / 2;
+                    border-width: 1px;
+                    border-color: Theme.pw-track-edge;
+                    background: Theme.pw-track;
+                    HRow {
+                        pad-start: 5px; pad-end: 5px; padding-top: 4px; padding-bottom: 4px;
+                        spacing: 2px;
+                        for f[ri] in root.fills: Rectangle { layout-order: I18n.rtl ? -(1000 + ri) : 0;
+                            horizontal-stretch: 1;
+                            border-radius: 1px;
+                            background: f >= 1 ? Theme.pw-seg-done : Theme.pw-seg-rest;
+                            if f > 0 && f < 1: Rectangle { x: I18n.rtl ? parent.width - self.width : 0; width: parent.width * f; border-radius: 1px; background: Theme.pw-seg-done; }
+                        }
+                    }
+                }
+            }
+            // the context line (.pw-context, --pw-ctx-mt above): the source, " · ", its health (its icon 5 px before)
+            if !root.torrent: HRow {
+                align: center;
+                padding-top: root.ctx-mt;
+                height: root.ctx-mt + root.ctx-fs * 1.4;
+                spacing: 6px;
+                // round 94: the source's name is the title's second line; here it stands only when there is no health to say
+                if root.health == "": Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.context; font-size: root.ctx-fs; color: Theme.pw-text; vertical-alignment: center; }
+                if root.health != "": HRow { layout-order: I18n.rtl ? -3000 : 0;
+                    spacing: 5px;
+                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: Icons.health(root.health-icon); size: 16px; tint: root.health-tone == 1 ? Theme.pw-shield : Icons.tone(root.health-tone); } }
+                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.health; font-size: root.ctx-fs; color: Theme.pw-text; vertical-alignment: center; }
+                }
+            }
+            // a torrent's: its swarm (CtxCell). Round 99 (the matrix test): one line ran past the window's edge where a
+            // language's words are long (de, el seeding: "Geseedet für 6 Min. 20 Sek." drawn from x 675 in a 708 px
+            // window); .pw-context wraps (flex-wrap: wrap, 4 px between lines), so the line breaks into two when it
+            // does not fit, the first half of the items on the first, and the graph gives up the room. The graph is
+            // at its floor (36 px) in the least window (708 × 368): the two lines sit closer (2 px above, 1 px
+            // between) so they fit there too.
+            if root.torrent: VerticalLayout {
+                padding-top: root.ctx-wrap ? 2px : root.ctx-mt;
+                spacing: 1px;
+                HRow {
+                    align: center;
+                    height: root.ctx-fs * 1.4;
+                    spacing: 0;
+                    for it[i] in root.ctx-items: CtxCell { layout-order: I18n.rtl ? -(1000 + i) : 0; it: it; fs: root.ctx-fs; dot: i > 0; shown: i < root.ctx-split; }
+                }
+                if root.ctx-wrap: HRow {
+                    align: center;
+                    height: root.ctx-fs * 1.4;
+                    spacing: 0;
+                    for it[i] in root.ctx-items: CtxCell { layout-order: I18n.rtl ? -(1000 + i) : 0; it: it; fs: root.ctx-fs; dot: i > root.ctx-split; shown: i >= root.ctx-split; }
+                }
+            }
+        }
+
+        // ── the login box, over the hero and the graph (laid out as ever, hidden meanwhile) ──
+        if root.login-shown: Rectangle {
+            x: body.x + hero.x;
+            y: body.y + hero.y;
+            width: hero.width;
+            height: graphbox.y + graphbox.height - hero.y;
+            accessible-role: groupbox;
+            accessible-label: I18n.t("props.login.title");
+            VerticalLayout {
+                alignment: center;
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 8px;
+                Txt { text: root.login-help; wrap: word-wrap; font-size: 12.5px; color: Theme.pw-text-2; }
+                if root.login-note != "": Txt { text: root.login-note; wrap: word-wrap; font-size: 12.5px; font-weight: 600; color: Theme.error; }
+                if !root.login-proxy: HRow {
+                    spacing: 10px;
+                    Field { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; ltr: true; text <=> root.login-user; placeholder: I18n.t("props.login.user"); label: I18n.t("props.login.user"); enabled: !root.login-busy; accepted => { if (root.login-user != "" && !root.login-busy) { root.login-submit(); } } }
+                    Field { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; ltr: true; input-type: InputType.password; text <=> root.login-pass; placeholder: I18n.t("props.login.password"); label: I18n.t("props.login.password"); enabled: !root.login-busy; accepted => { if (root.login-user != "" && !root.login-busy) { root.login-submit(); } } }
+                }
+                HRow {
+                    spacing: 8px;
+                    if !root.login-proxy && root.login-site != "": Checkbox { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; text: root.login-site; checked <=> root.login-for-site; enabled: !root.login-busy; }
+                    if root.login-proxy || root.login-site == "": Rectangle { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; }
+                    if !root.login-proxy: PwButton { layout-order: I18n.rtl ? -2000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; has-icon: false; text: I18n.t("common.cancel"); enabled: root.login-can-cancel; clicked => { root.login-cancel(); } }
+                    if !root.login-proxy: PwButton { layout-order: I18n.rtl ? -3000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; has-icon: false; primary: true; text: I18n.t("props.login.submit"); enabled: !root.login-busy && root.login-user != ""; clicked => { root.login-submit(); } }
+                    if root.login-proxy: PwButton { layout-order: I18n.rtl ? -2000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; icon: @image-url("icons/sliders-horizontal.svg"); text: I18n.t("options.proxy.title"); clicked => { root.login-proxy-settings(); } }
+                }
+            }
+        }
+
+        // ── More Details (#pw-details, ProgressDetails.tsx): a line above it, then where the download goes, the
+        // transfer's facts and every network taking part; it scrolls in place past the room the window gave it.
+        // Every value comes from the shell, a dash where the Core has not given one.
+        details := Rectangle {
+            y: chrome.height + body.height;
+            height: root.details-h;
+            visible: root.details-open;
+            clip: true;
+            accessible-role: groupbox;
+            accessible-label: I18n.t("progress.detailsTitle");
+            Rectangle { y: 0; height: 1px; background: Theme.pw-line; }
+            mdf := Flickable {
+                y: 1px;
+                height: parent.height - 1px;
+                content-width: self.width;
+                content-height: mdc.preferred-height;
+                mdc := VCol {
+                    width: parent.width;
+                    height: self.preferred-height;
+                    pad-start: root.pad-x + 4px;
+                    pad-end: root.pad-x + 4px;
+                    padding-top: 10px;
+                    padding-bottom: 12px;
+                    spacing: 4px;
+                    // Files first, as the reference: the header (with its count) and one line a file
+                    HRow {
+                        height: 11.5px * Theme.lh;
+                        spacing: 6px;
+                        Txt { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 0; text: I18n.tu("torrent.files"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.92px; color: Theme.pw-text-3; vertical-alignment: center; }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; text: root.files-count; font-size: 11.5px; color: Theme.pw-text-3; vertical-alignment: center; }
+                    }
+                    for f in root.detail-files: HRow {
+                        height: 13px * Theme.lh;
+                        spacing: 12px;
+                        accessible-role: text;
+                        accessible-label: f.label + ": " + f.value;
+                        Bdi { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; accessible-role: none; text: f.label; font-size: 13px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; width: 180px; accessible-role: none; text: f.value; font-size: 13px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                    }
+                    if root.files-note != "": Txt { height: 13px * Theme.lh; text: root.files-note; font-size: 13px; color: Theme.pw-text-2; vertical-alignment: center; }
+                    Rectangle { height: 6px; }
+                    // .pw-md-h: 11.5 px, 600, 0.08 em apart, upper case, --pw-text-3
+                    Txt { height: 11.5px * Theme.lh; text: I18n.tu("column.destination"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.92px; color: Theme.pw-text-3; vertical-alignment: center; }
+                    // the path, left to right and left-aligned in either direction (.pw-path-text { direction: ltr })
+                    Text { height: 13px * Theme.lh; horizontal-alignment: left; text: root.details-dest; font-size: 13px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                    Rectangle { height: 6px; }
+                    Txt { height: 11.5px * Theme.lh; text: I18n.tu("progress.detailsTitle"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.92px; color: Theme.pw-text-3; vertical-alignment: center; }
+                    // .pw-md-facts: the label (--pw-text-2) then its value, numbers left to right. Round 99 (the matrix
+                    // test): the label column was 250 px and cut pt-BR's "Requisições em andamento (agora / meta)"
+                    // (261 px) to "…"; the longest label of the 25 languages fits 280 px, the values keep the rest.
+                    for r in root.detail-rows: HRow {
+                        height: 13px * Theme.lh;
+                        spacing: 12px;
+                        accessible-role: text;
+                        accessible-label: r.label + ": " + r.value;
+                        Txt { layout-order: I18n.rtl ? -1000 : 0; width: 280px; accessible-role: none; text: r.label; font-size: 13px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; accessible-role: none; text: r.value; font-size: 13px; font-weight: Theme.medium; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                    }
+                    Rectangle { height: 6px; }
+                    // NetworkTable (#pw-md-networks): every network taking part, each with its OWN speed; "+N" focuses it
+                    nets := Rectangle {
+                        height: nl.preferred-height + 2px;
+                        border-radius: Theme.r1;
+                        border-width: 1px;
+                        border-color: netfs.has-focus ? Theme.pw-yellow : transparent;
+                        accessible-role: table;
+                        accessible-label: I18n.t("progress.networks");
+                        netfs := FocusScope { width: parent.width; height: parent.height; focus-on-click: false; }
+                        nl := VerticalLayout {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            height: self.preferred-height;
+                            spacing: 0;
+                            Txt { height: 11.5px * Theme.lh; text: I18n.tu("progress.networks"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.92px; color: Theme.pw-text-3; vertical-alignment: center; }
+                            // its columns: the network, its kind, what it does, its own speed, its share, its requests in flight
+                            if root.net-rows.length > 0: HRow {
+                                height: 12px * Theme.lh + 6px;
+                                spacing: 10px;
+                                Txt { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; text: I18n.t("netx.col.adapter"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                Txt { layout-order: I18n.rtl ? -2000 : 0; width: 92px; text: I18n.t("netx.col.type"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                Txt { layout-order: I18n.rtl ? -3000 : 0; width: 150px; text: I18n.t("netx.col.state"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                Txt { layout-order: I18n.rtl ? -4000 : 0; width: 104px; text: I18n.t("netx.col.now"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                Txt { layout-order: I18n.rtl ? -5000 : 0; width: 58px; text: I18n.t("progress.col.share"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                Txt { layout-order: I18n.rtl ? -6000 : 0; width: 72px; text: I18n.t("progress.col.requests"); font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                            }
+                            for n in root.net-rows: Rectangle {
+                                height: 13px * Theme.lh + 8px;
+                                accessible-role: list-item;
+                                accessible-label: n.name + " " + n.ip + " · " + n.kind + " · " + n.state + " · " + n.speed + " · " + n.share + " · " + n.requests;
+                                Rectangle { y: 0; height: 1px; background: Theme.pw-line; }
+                                HRow {
+                                    y: 1px;
+                                    height: parent.height - 1px;
+                                    spacing: 10px;
+                                    HRow { layout-order: I18n.rtl ? -1000 : 0;
+                                        horizontal-stretch: 1;
+                                        spacing: 6px;
+                                        Bdi { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 0; accessible-role: none; text: n.name; font-size: 13px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                                        Txt { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; accessible-role: none; text: n.ip; font-size: 12px; color: Theme.pw-text-3; vertical-alignment: center; overflow: elide; }
+                                    }
+                                    Txt { layout-order: I18n.rtl ? -2000 : 0; width: 92px; accessible-role: none; text: n.kind; font-size: 13px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                                    Txt { layout-order: I18n.rtl ? -3000 : 0; width: 150px; accessible-role: none; text: n.state; font-size: 13px; vertical-alignment: center; overflow: elide;
+                                        color: n.tone == 0 ? Theme.pw-text : n.tone == 2 ? Theme.pw-yellow : n.tone == 3 ? Theme.warn : Theme.pw-text-2; }
+                                    Txt { layout-order: I18n.rtl ? -4000 : 0; width: 104px; accessible-role: none; text: n.speed; font-size: 13px; font-weight: n.tone == 0 ? Theme.medium : 400; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                                    Txt { layout-order: I18n.rtl ? -5000 : 0; width: 58px; accessible-role: none; text: n.share; font-size: 13px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                                    Txt { layout-order: I18n.rtl ? -6000 : 0; width: 72px; accessible-role: none; text: n.requests; font-size: 13px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                            // nothing taking part now (paused, finished, or not yet started): a dash, not an empty table
+                            if root.net-rows.length == 0: Txt { height: 13px * Theme.lh; text: "—"; font-size: 13px; color: Theme.pw-text-2; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── the buttons (.pw2 .tool-buttons): --pw-bar-pt/px/pb around, --pw-btn-gap between ──
+        // round 94: the row as wide as it would be with every word, measured on a copy that is never shown. Past the
+        // window's width (a narrow window, a longer language, Cancel armed), Advanced Settings shows its icon only, then
+        // Open Folder, then More Details: the row never runs past the window's edge, and drops no more words than it must.
+        // Round 97 (the owner's screenshot, root cause): the copy is measured by its LEAST width, as the row is laid out,
+        // and has the row's spacer with its gap: measured by its preferred width without the spacer, it came out one gap
+        // (6-10 px) short, so the words stayed while the row already ran past the edge. Past the three, Cancel and
+        // Pause/Resume show their icons only too (a long language in a narrow window): nothing can push the row out.
+        measure := HRow {
+            visible: false;
+            x: 0;
+            width: 0;
+            height: 0;
+            pad-start: root.bar-px;
+            pad-end: root.bar-px;
+            spacing: root.btn-gap;
+            m-details := PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: root.details-open ? I18n.t("progress.lessDetails") : I18n.t("progress.moreDetails"); icon: @image-url("icons/file-text.svg"); chevron: true; }
+            m-adv := PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("progress.advancedSettings"); icon: @image-url("icons/sliders-horizontal.svg"); }
+            m-open := PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("menu.openFolder"); icon: @image-url("icons/folder-open.svg"); }
+            // the row's spacer (round 97): no width of its own, but one more gap
+            Rectangle { }
+            if root.can-stop-keep: PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("progress.stopKeep"); has-icon: false; }
+            if !root.seeding: PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: root.cancel-armed ? I18n.t("progress.cancelAgain") : I18n.t("menu.cancel"); has-icon: false; }
+            if !root.seeding: PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: root.paused ? I18n.t("progress.resume") : I18n.t("toolbar.pause"); icon: @image-url("icons/play-filled.svg"); primary: true; min-w: root.primary-min; }
+            if root.seeding: PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("menu.stopSeeding"); icon: @image-url("icons/square-filled.svg"); }
+            if root.seeding: PwButton { enabled: false; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("menu.open"); has-icon: false; primary: true; min-w: root.primary-min; }
+        }
+        ctx-measure := HRow {
+            visible: false;
+            x: 0;
+            width: 0;
+            height: 0;
+            spacing: 0;
+            for it[i] in root.ctx-items: CtxCell { it: it; fs: root.ctx-fs; dot: i > 0; }
+        }
+        buttons := HRow {
+            y: root.height - self.height;
+            height: root.bar-pt + root.btn-h + root.bar-pb;
+            pad-start: root.bar-px;
+            pad-end: root.bar-px;
+            padding-top: root.bar-pt;
+            padding-bottom: root.bar-pb;
+            spacing: root.btn-gap;
+            // .pw-details-toggle: More Details / Less Details in place (aria-expanded); Advanced Settings is Properties
+            PwButton { layout-order: I18n.rtl ? -1000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; icon-only: root.tighter; text: root.details-open ? I18n.t("progress.lessDetails") : I18n.t("progress.moreDetails"); icon: @image-url("icons/file-text.svg"); chevron: true; expandable: true; expanded: root.details-open; clicked => { root.more-details(); } }
+            PwButton { layout-order: I18n.rtl ? -2000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; icon-only: root.tight; text: I18n.t("progress.advancedSettings"); icon: @image-url("icons/sliders-horizontal.svg"); clicked => { root.advanced(); } }
+            PwButton { layout-order: I18n.rtl ? -3000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; icon-only: root.tight-open; text: I18n.t("menu.openFolder"); icon: @image-url("icons/folder-open.svg"); clicked => { root.open-folder(); } }
+            Rectangle { layout-order: I18n.rtl ? -4000 : 0; horizontal-stretch: 1; }
+            // a live recording only: ended and kept, where Cancel beside it throws it away
+            if root.can-stop-keep: PwButton { layout-order: I18n.rtl ? -4250 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("progress.stopKeep"); has-icon: root.tightest; icon-only: root.tightest; icon: @image-url("icons/square-filled.svg"); clicked => { root.stop-keep(); } }
+            // round 94: one way to give a download up, red once armed; Stop is gone: it was Pause and closing the window,
+            // which the Pause button and the window's own Close already are
+            if !root.seeding: PwButton { layout-order: I18n.rtl ? -4500 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: root.cancel-armed ? I18n.t("progress.cancelAgain") : I18n.t("menu.cancel"); has-icon: root.tightest; icon-only: root.tightest; icon: @image-url("icons/x-circle.svg"); danger: root.cancel-armed; enabled: root.can-stop; clicked => { root.cancel-download(); } }
+            if !root.seeding: PwButton { layout-order: I18n.rtl ? -6000 : 0;
+                btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs;
+                icon-only: root.tightest;
+                text: root.paused ? I18n.t("progress.resume") : I18n.t("toolbar.pause");
+                icon: root.paused ? @image-url("icons/play-filled.svg") : @image-url("icons/pause-filled.svg");
+                primary: true;
+                min-w: root.primary-min;
+                enabled: root.paused || root.can-pause;
+                clicked => { root.pause-resume(); }
+            }
+            // seeding: no pause of seeding to offer; Stop Seeding keeps the data, Open goes through the scan gate
+            if root.seeding: PwButton { layout-order: I18n.rtl ? -5000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; icon-only: root.tightest; text: I18n.t("menu.stopSeeding"); icon: @image-url("icons/square-filled.svg"); enabled: root.can-stop-seeding; clicked => { root.stop-seeding(); } }
+            if root.seeding: PwButton { layout-order: I18n.rtl ? -6000 : 0; btn-h: root.btn-h; btn-px: root.btn-px; btn-fs: root.btn-fs; text: I18n.t("menu.open"); has-icon: root.tightest; icon-only: root.tightest; icon: @image-url("icons/file.svg"); primary: true; min-w: root.primary-min; clicked => { root.open-file(); } }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}
+
+// The completion window (CompletionView): the download is done.
+export component CompletionWindow inherits Window {
+    title: name + " — VoltGet";
+    icon: @image-url("icon-64.png");
+    // windows.rs COMPLETION: 508 × 285 px inside, a floor: taller when its content is, and wider only when its
+    // buttons do not fit even at their snug paddings (round 98, R2: the last button was cut at the edge)
+    width: root.fit-w;
+    height: root.fit-h;
+    background: Theme.cw-bg;
+    no-frame: true;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <string> name;
+    in property <string> origin;
+    in property <string> health;
+    in property <int> health-tone: 4;
+    in property <int> health-icon: 1;
+    in property <string> facts-size; // "858 MB"
+    in property <string> facts-took; // "Completed in 0:13"
+    in property <string> scan;       // "No threats detected"; empty: no line
+    in property <string> scan-sub;   // why, or the threat's name
+    in property <int> scan-tone;     // 0 neutral or busy, 1 warn, 2 threat, 3 clean
+    in property <string> path;
+    in property <string> path-head;  // the folders, with the last separator ("C:\run")
+    in property <string> path-tail;  // the file's own name ("\a.bin")
+    in property <int> kind;
+    in property <bool> can-open: true;
+    in property <bool> ready: true;  // false for a moment after it comes in front: a click or Enter meant for what was there
+    in property <string> countdown;  // auto-close countdown, when set
+    in-out property <bool> no-more;  // "Don't show this window again" (the setting showCompletionWindow, off)
+    callback no-more-toggled(bool);
+    // the size the window asks for (the shell's tests read it: once shown, `width` is what the window got)
+    out property <length> fit-w: max(508px, lay.min-width);
+    out property <length> fit-h: max(285px, lay.preferred-height);
+    // tests: the buttons' row and the whole content at their least, the row's paddings, the path's two parts
+    out property <length> foot-min-w: foot.min-width;
+    out property <length> lay-min-h: lay.min-height;
+    out property <bool> foot-snug: root.snug;
+    out property <length> path-box-w: pbox.width;
+    out property <length> path-head-w: phead.width;
+    out property <length> path-head-need: phead.preferred-width;
+    out property <length> path-tail-w: ptail.width;
+    out property <length> path-tail-need: ptail.preferred-width;
+    callback minimize();
+    callback close-request();
+    callback open-file();
+    callback open-folder();
+    callback show-in-folder();
+    callback details();
+
+    // Round 98 (R2): the four buttons keep one row in the 508 px window. A language whose words do not fit gives
+    // up the buttons' spare padding first (.tool-buttons.is-snug: 4 px gaps, 8 px at the sides and in each button,
+    // no least widths), decided on a copy of the row at its full paddings that is never shown, against the
+    // window's own 508 px (not its width now, which follows the row).
+    property <bool> snug: cmeasure.min-width > 508px;
+    cmeasure := HRow {
+        visible: false;
+        x: 0;
+        width: 0;
+        height: 0;
+        pad-start: 12px;
+        pad-end: 12px;
+        spacing: 8px;
+        PwButton { enabled: false; compact: true; tone: 2; text: I18n.t("progress.detailsToggle"); icon: @image-url("icons/file-text.svg"); chevron: true; }
+        HRow { pad-start: 2px; pad-end: 2px; Rectangle { width: 1px; } }
+        // the row's spacer: no width of its own, but one more gap
+        Rectangle { }
+        PwButton { enabled: false; compact: true; tone: 1; text: I18n.t("common.close"); has-icon: false; min-w: 72px; }
+        PwButton { enabled: false; compact: true; text: I18n.t("menu.openFolder"); icon: @image-url("icons/folder-open.svg"); min-w: 72px; }
+        PwButton { enabled: false; compact: true; text: I18n.t("progress.openFile"); has-icon: false; primary: true; min-w: 84px; }
+    }
+
+    // Round 98 (R4): the window answers the keyboard as soon as it shows (Frame.tsx): Escape closes it, Enter
+    // opens the file when it may be opened (a focused button takes its own Enter). It had no key handler and
+    // nothing focused, so neither key did anything.
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            if (e.text == Key.Return && root.can-open) { if (root.ready) { root.open-file(); } return accept; }
+            return reject;
+        }
+    lay := VerticalLayout {
+        // .pw-chrome.is-compact
+        Rectangle {
+            height: 36px;
+            background: Theme.cw-bg;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.pw-line; }
+            // the logo, 9 px, the titles (the name, a rule, the verdict: 11 px apart), the captions
+            HRow {
+                pad-start: 12px;
+                spacing: 9px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; VoltMark { width: 22px; height: 19px; } }
+                HRow { layout-order: I18n.rtl ? -2000 : 0;
+                    horizontal-stretch: 1;
+                    spacing: 11px;
+                    Txt { layout-order: I18n.rtl ? -1000 : 0; text: "VoltGet"; font-size: 14px; font-weight: 600; color: Theme.pw-text; vertical-alignment: center; }
+                    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0; alignment: center; Rectangle { width: 1px; height: 18px; background: Theme.pw-line; } }
+                    // .pw-done-title: the check, 8 px, the words (14 px, 500)
+                    HRow { layout-order: I18n.rtl ? -3000 : 0;
+                        horizontal-stretch: 1;
+                        spacing: 8px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/check-circle-2.svg"); size: 18px; tint: Theme.ok; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("progress.complete"); font-size: 14px; font-weight: Theme.medium; color: Theme.pw-text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    }
+                }
+                VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                    HRow {
+                        CaptionBtn { layout-order: I18n.rtl ? -1000 : 0; kind: 0; h: 30px; text-color: Theme.pw-text; inactive: root.inactive; label: I18n.t("chrome.minimize"); clicked => { root.minimize(); } }
+                        CaptionBtn { layout-order: I18n.rtl ? -2000 : 0; kind: 3; h: 30px; text-color: Theme.pw-text; inactive: root.inactive; last: true; label: I18n.t("common.close"); clicked => { root.close-request(); } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+        }
+        // .tool-body: no gap, no padding, the window's own background
+        VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 0;
+            // .cw-file: the tile and the text (grid, 12 px apart, centred), 10/16/9 px around, a line under it
+            Rectangle {
+                height: cwf.preferred-height + 1px;
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.pw-line; }
+                cwf := HRow {
+                    height: parent.height - 1px;
+                    pad-start: 16px;
+                    pad-end: 16px;
+                    padding-top: 10px;
+                    padding-bottom: 9px;
+                    spacing: 12px;
+                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                        alignment: center;
+                        // .cw-tile: 48 px, its 1 px line, the panel colour
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            border-radius: Theme.r2;
+                            border-width: 1px;
+                            border-color: Theme.pw-line;
+                            background: Theme.cw-panel;
+                            Icon { source: Icons.file(root.kind); size: 26px; tint: Theme.pw-text; }
+                        }
+                    }
+                    // .cw-file-text: three lines 2 px apart
+                    VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                        alignment: center;
+                        spacing: 2px;
+                        // .pw-name: 17 px, weight 650, lines of 1.26, two at most
+                        Txt {
+                            property <length> one: self.font-metrics.ascent - self.font-metrics.descent;
+                            height: min(2, max(1, round(self.preferred-height / max(1px, one)))) * 17px * 1.26;
+                            // CSS half-leading: the glyphs centred in the 1.26 lines, whatever the font's own line
+                            vertical-alignment: center;
+                            text: root.name;
+                            font-size: 17px;
+                            font-weight: 650;
+                            color: Theme.pw-text;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+                        // .cw-source: the source's icon, 7 px, then its name · its health (8 px apart)
+                        HRow {
+                            height: 13.5px * Theme.lh;
+                            spacing: 7px;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/cloud.svg"); size: 16px; tint: Theme.pw-source; } }
+                            HRow { layout-order: I18n.rtl ? -2000 : 0;
+                                spacing: 8px;
+                                Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.origin; font-size: 13.5px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                                if root.health != "": Txt { layout-order: I18n.rtl ? -2000 : 0; text: "·"; font-size: 13.5px; color: Theme.pw-text-3; vertical-alignment: center; }
+                                if root.health != "": HRow { layout-order: I18n.rtl ? -3000 : 0;
+                                    spacing: 5px;
+                                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: Icons.health(root.health-icon); size: 16px; tint: root.health-tone == 1 ? Theme.pw-shield : Icons.tone(root.health-tone); } }
+                                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.health; font-size: 13.5px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                            Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                        }
+                        // .pw-facts: the size · how long it took (8 px apart), 13.5 px
+                        HRow {
+                            height: 13.5px * Theme.lh;
+                            spacing: 8px;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.facts-size; font-size: 13.5px; color: Theme.pw-text-2; vertical-alignment: center; }
+                            if root.facts-took != "" && root.facts-size != "": Txt { layout-order: I18n.rtl ? -2000 : 0; text: "·"; font-size: 13.5px; color: Theme.pw-text-3; vertical-alignment: center; }
+                            if root.facts-took != "": Txt { layout-order: I18n.rtl ? -3000 : 0; text: root.facts-took; font-size: 13.5px; color: Theme.pw-text-2; vertical-alignment: center; }
+                            Rectangle { layout-order: I18n.rtl ? -4000 : 0; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+            }
+            // .cw-scan: 9 px under the file, 16 px in from the sides; 6 × 12 px inside its 1 px line;
+            // .scan-line-main: the icon, 10 px, the verdict (14 px, 600); .scan-line-sub: why, or the
+            // threat's name. No line while the scan has nothing to say yet (`ScanLine` returns null).
+            if root.scan != "": HRow {
+                pad-start: 16px;
+                pad-end: 16px;
+                padding-top: 9px;
+                Rectangle {
+                    // 6 px around the line (its 20 px icon, or its 14 px words' line when taller) inside a 1 px edge
+                    height: scanl.preferred-height;
+                    border-radius: Theme.r2;
+                    border-width: 1px;
+                    border-color: Theme.pw-line;
+                    background: Theme.cw-panel;
+                    scanl := HRow {
+                        pad-start: 13px;
+                        pad-end: 13px;
+                        padding-top: 7px;
+                        padding-bottom: 7px;
+                        spacing: 10px;
+                        // the tone (progress.rs `ScanLine`): 1 warn, 2 threat, 3 clean, else neutral or busy
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/shield.svg"); size: 20px; tint: root.scan-tone == 2 ? Theme.error : root.scan-tone == 1 ? Theme.warn : root.scan-tone == 3 ? Theme.ok : Theme.pw-text-2; } }
+                        VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Txt { height: max(20px, 14px * Theme.lh); text: root.scan; font-size: 14px; font-weight: 600; color: root.scan-tone == 2 ? Theme.error : Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                            if root.scan-sub != "": Txt { height: 12.5px * Theme.lh; text: root.scan-sub; font-size: 12.5px; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                }
+            }
+            // .cw-saved: 9 px above, 11 below, 16 px in; the label, 4 px, the 32 px field
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 9px;
+                padding-bottom: 9px;
+                spacing: 4px;
+                // .cw-label: 11.5 px, 600, 0.08 em apart, upper case, --pw-text-3
+                Txt { height: 11.5px * Theme.lh; text: I18n.tu("progress.savedTo"); font-size: 11.5px; font-weight: 600; letter-spacing: 0.92px; color: Theme.pw-text-3; vertical-alignment: center; }
+                // .cw-field: its 1 px edge; .cw-path (10 px in, 13.5 px): the folders shrink, the file's name stays;
+                // .cw-path-action: 36 px with a line before it
+                Rectangle {
+                    height: 32px;
+                    border-radius: Theme.r2;
+                    border-width: 1px;
+                    border-color: Theme.pw-btn-edge;
+                    background: Theme.cw-field;
+                    HRow {
+                        padding: 1px;
+                        // .pw-path-text { direction: ltr }: left-aligned in either direction. Round 98 (V5): the
+                        // folders give way (.pw-path-head: it shrinks, 3ch at least) and the file's own name stays
+                        // whole while it fits (.pw-path-tail: never squeezed, at most 100% - 3ch). Both were
+                        // eliding texts of one layout, which took width from each: two cuts, and a gap before
+                        // the name. Each now has the width worked out for it.
+                        pbox := Rectangle {
+                            layout-order: I18n.rtl ? -1000 : 0;
+                            horizontal-stretch: 1;
+                            min-width: 0;
+                            preferred-width: 0;
+                            property <length> avail: max(0px, self.width - 20px);
+                            property <length> tail-w: min(ptail.preferred-width, max(0px, self.avail - 22px));
+                            property <length> head-w: min(phead.preferred-width, max(0px, self.avail - self.tail-w));
+                            phead := Txt { x: 10px; width: pbox.head-w; height: parent.height; horizontal-alignment: left; text: root.path-head; font-size: 13.5px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                            ptail := Txt { x: 10px + pbox.head-w; width: pbox.tail-w; height: parent.height; horizontal-alignment: left; text: root.path-tail; font-size: 13.5px; color: Theme.pw-text; vertical-alignment: center; overflow: elide; }
+                        }
+                        Rectangle { layout-order: I18n.rtl ? -2000 : 0; width: 1px; background: Theme.pw-btn-edge; }
+                        Rectangle { layout-order: I18n.rtl ? -3000 : 0;
+                            width: 35px;
+                            accessible-role: button;
+                            accessible-label: I18n.t("toolbar.openFolderTip");
+                            accessible-action-default => { root.show-in-folder(); }
+                            // round 98 (R4): Tab reaches it, Space or Enter presses it (.cw-path-action:focus-visible)
+                            forward-focus: siffs;
+                            siffs := FocusScope {
+                                key-pressed(e) => {
+                                    if (e.text == " " || e.text == "\n") { root.show-in-folder(); return accept; }
+                                    return reject;
+                                }
+                            }
+                            sif := TouchArea { clicked => { root.show-in-folder(); } }
+                            background: sif.has-hover ? Theme.pw-btn-hover : transparent;
+                            Icon { source: @image-url("icons/folder-open.svg"); size: 18px; tint: sif.has-hover ? Theme.pw-text : Theme.pw-text-2; }
+                            if siffs.has-focus: Rectangle { border-radius: Theme.r2 - 1px; border-width: 2px; border-color: Theme.focus; }
+                        }
+                    }
+                }
+            }
+            // the same setting as Options' "Show download completion window"
+            HRow {
+                pad-start: 16px;
+                pad-end: 16px;
+                padding-bottom: 9px;
+                Checkbox { horizontal-stretch: 1; text: I18n.t("progress.dontShowAgain"); checked <=> root.no-more; toggled(on) => { root.no-more-toggled(on); } }
+            }
+            // .pw-autoclose: the countdown on a line of its own, under the field (margin -5px 16px 9px, --fs-xs).
+            // Round 98 (R2): it was the Close button's words, and "Closes in 9 seconds" pushed Open File past
+            // the window's edge.
+            if root.countdown != "": HRow {
+                pad-start: 16px;
+                pad-end: 16px;
+                padding-bottom: 9px;
+                Txt { height: Theme.fs-xs * Theme.lh; text: root.countdown; font-size: Theme.fs-xs; color: Theme.pw-text-2; vertical-alignment: center; overflow: elide; }
+            }
+            // the window is at least 285 px (windows.rs COMPLETION): the body takes what is left
+            Rectangle { vertical-stretch: 1; }
+        }
+        // .tool-buttons: a line above, 8 × 12 px around, 8 px apart; 30 px buttons of 13.5 px
+        Rectangle { height: 1px; background: Theme.pw-line; }
+        foot := HRow {
+            vertical-stretch: 0;
+            pad-start: root.snug ? 8px : 12px;
+            pad-end: root.snug ? 8px : 12px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: root.snug ? 4px : 8px;
+            PwButton { layout-order: I18n.rtl ? -1000 : 0; compact: true; snug: root.snug; tone: 2; text: I18n.t("progress.detailsToggle"); icon: @image-url("icons/file-text.svg"); chevron: true; clicked => { root.details(); } }
+            // .cw-foot-rule: 1 × 22 px, 2 px either side (none when snug)
+            HRow { layout-order: I18n.rtl ? -2000 : 0; pad-start: root.snug ? 0 : 2px; pad-end: root.snug ? 0 : 2px; VerticalLayout { alignment: center; Rectangle { width: 1px; height: 22px; background: Theme.pw-line; } } }
+            Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+            PwButton { layout-order: I18n.rtl ? -4000 : 0; compact: true; snug: root.snug; tone: 1; text: I18n.t("common.close"); has-icon: false; min-w: root.snug ? 0 : 72px; clicked => { root.close-request(); } }
+            PwButton { layout-order: I18n.rtl ? -5000 : 0; compact: true; snug: root.snug; text: I18n.t("menu.openFolder"); icon: @image-url("icons/folder-open.svg"); enabled: root.ready; min-w: root.snug ? 0 : 72px; clicked => { root.open-folder(); } }
+            PwButton { layout-order: I18n.rtl ? -6000 : 0; compact: true; snug: root.snug; text: I18n.t("progress.openFile"); has-icon: false; primary: true; enabled: root.can-open && root.ready; min-w: root.snug ? 0 : 84px; clicked => { root.open-file(); } }
+        }
+    }
+    }
+    WindowEdge { inactive: root.inactive; }
+}

@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Resolver corpus. Class: POST-only flow, labelled by its submit input
+     (the form itself carries no id or class). Expected: post_only, nothing
+     submitted. -->
+<html>
+<head><meta charset="utf-8"><title>report-2026.zip</title></head>
+<body>
+<p>report-2026.zip (2 MB)</p>
+<form action="/fetch" method="post">
+<input type="hidden" name="file" value="Ab12cd34">
+<input type="submit" value="Download">
+</form>
+<a href="/help">Help</a> <a href="/pricing">Premium</a>
+</body>
+</html>

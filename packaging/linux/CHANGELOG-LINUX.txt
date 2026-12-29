@@ -1,0 +1,178 @@
+VoltGet for Linux - changes
+===========================
+
+1.0.0
+
+Since 1.0.0~rc2:
+
+  Downloads
+  - Remove and delete deletes only files VoltGet can show it wrote. A file
+    replaced or added since stays, a torrent's folder is not deleted
+    as a whole, links are not followed, and what stays is named with the
+    reason. Files of downloads that finished before this version stay.
+  - Cancel, Remove, Resume and the next start touch an unfinished download's
+    file only when it is that download's own.
+  - A VPN that carries all traffic is followed, also one that leaves the main
+    route in place (OpenVPN with redirect-gateway def1, wg-quick).
+  - Stop and Keep ends the recording of a live stream and makes a file of it.
+  - FTP: a malformed answer stops nothing, and every wait for the server has
+    an end.
+  - Unpacking an archive stops at its limits while it writes.
+  - VoltGet says when a torrent's progress cannot be saved, and when it works
+    again.
+  - Files of a paused torrent that were deleted are fetched again when it
+    goes on, and a torrent file chosen after a restart or a move is
+    downloaded.
+  - A finished file that moves to another file system is copied under a
+    temporary name and stored whole before it gets its name.
+  - After a crash right after a download finished, the finished file is
+    recognised and not downloaded again.
+  - VoltGet says when its list of downloads cannot be saved, and tries again.
+  - A finished torrent whose disk does not answer no longer stays on Checking.
+  - Expected SHA-256 in Add Download. Properties says what a file was checked
+    against and by whose word, or that it was not verified.
+
+  Desktop
+  - Exported diagnostics leave the path of your home folder out. The password
+    of yt-dlp's local proxy is no longer visible to other accounts.
+  - The list says Answered, not Verified, for a server that answered.
+  - VoltGet updates itself: it looks at its start and once a day and tells
+    you. Options > General > Updates lets it do more, or only look when asked.
+    The .deb is installed after your password, the unpacked folder replaces
+    itself. Only a package with KazeKode's signature is accepted.
+  - yt-dlp gets signed updates of its own.
+  - VoltGet is free software under the AGPL-3.0-only license.
+  - Light theme: clearer green, amber and progress bar.
+  - About names the developer, KazeKode, and carries a dedication.
+
+1.0.0~rc2 (release candidate)
+
+Since 1.0.0~rc1:
+
+  Downloads
+  - The 16 KiB before every place where a download was cut or resumed are
+    compared with the server's, and again before the file takes its name.
+    Bytes that sit one place too early are fetched again. Any other
+    difference stops the download, and nothing is saved under its name.
+  - Each part of a file is asked for a little early (1 to 16 KiB) and
+    compared with the end of the part before it, so a server that sends the
+    wrong part is caught. This checks where parts meet, not every byte.
+  - Remove and delete keeps a file saved at the download's name since, unless
+    it has exactly the length the download finished at.
+  - A finished file no longer takes a numbered name when its own name was
+    refused for a moment and is free again.
+  - Data quotas: the estimate of what was still on its way when a connection
+    closed is limited by the connection's receive buffer. The count is still
+    approximate: do not rely on a quota as a strict limit (README-LINUX.txt).
+
+1.0.0~rc1 (release candidate)
+
+Since 1.0.0~preview5:
+
+  Media
+  - FFmpeg, FFprobe, yt-dlp and QuickJS come with VoltGet, as fixed builds.
+    Each is checked against its SHA-256 every time, and the checked file is
+    the one that runs. Video pages, joining and converting work now.
+
+  Browser extension
+  - The extension and its helper are in the package. Browser on the
+    toolbar connects Chrome, Chromium, Edge, Brave, Opera, Vivaldi and
+    Firefox. Snap and Flatpak browsers are named as unable to start it.
+
+  Desktop
+  - Start at sign-in, keeping the computer awake while downloading, shutting
+    down or sleeping when finished, notifications and the tray icon go
+    through the desktop's own services.
+  - Closing to the tray is offered only where the desktop has a tray.
+  - The proxy set in the environment, GNOME or KDE is found. One VoltGet
+    cannot follow (a proxy script, SOCKS5, https://) is reported, never
+    passed over.
+  - The clipboard is watched for links when that option is on.
+  - .torrent files and magnet links open in VoltGet.
+  - install-user.sh adds the portable folder to the menu without
+    administrator rights, and uninstall-user.sh takes it out.
+  - Options and messages speak of Linux, in all 25 languages. The
+    translations were made by machine and not yet read by native speakers.
+
+  Security
+  - Unfinished downloads on another disk: the private folders are opened
+    without following links, must be your own and closed to others, and are
+    checked again each time a download is taken up and before anything is
+    removed. Where others can write to the folder, none is made.
+  - Only the file VoltGet itself wrote is given the download's name.
+  - A torrent whose file names would come out differently on disk than they
+    were checked is refused.
+  - A proxy on this computer and FFmpeg are given the address that was
+    checked, not a name to look up again.
+  - A finished file records the site it came from (user.xdg.origin.url).
+  - 7-Zip older than 21.07 (p7zip 16.02) is refused.
+  - VoltGet asks before it opens a finished program, script or launcher, and
+    a torrent's files are never left executable.
+  - A connection that cannot be kept on the chosen network adapter is
+    refused, not sent another way.
+  - Logins saved while the keyring was locked or still being asked are kept,
+    not lost.
+  - VoltGet looks for its own updates. The .deb is installed through apt
+    after you give your password; the portable copy replaces itself.
+
+  Downloads
+  - Everything fixed in VoltGet 1.0.0 RC3 for Windows that is shared, such
+    as short downloads that stalled at their last piece.
+  - A torrent with a long name in Arabic, Chinese and other scripts gets a
+    folder Linux can make.
+  - A download larger than the free space is refused before it starts, as on
+    Windows. It used to run until the disk was full. Downloads that run
+    together no longer count on the same free space.
+  - A download folder that cannot be made is reported as such, at once. It
+    was shown as a lost connection and tried again and again.
+  - A torrent's files can be moved to another disk. The move used to fail.
+  - A finished torrent goes on being shared after a restart. It could stop
+    with "its files changed" although nothing had.
+  - "Original audio" is offered for a stream only when it has a separate
+    audio track. It was offered for every stream and then failed.
+  - The last part of a download no longer waits up to a second for a
+    connection that had nothing to do.
+  - A download no longer stands still for seconds on a slow disk while its
+    progress is made safe.
+  - A server that limits how often it is asked is no longer taken, now and
+    then, for one that limits connections.
+  - A speed limit set while a download is starting, or changed while a
+    torrent is fetched through a debrid service, takes hold at once. It was
+    shown and did nothing until the next start.
+  - Closing VoltGet asks nothing more of a server afterwards.
+  - A server that does not answer, or a network folder (NFS, SMB, SSH) whose
+    server is off, holds up its own download only, not the others or the
+    start of VoltGet.
+  - Downloads started together that a server gives one name get a file each.
+    They could be given the same one.
+  - Data quotas count what the connections really carried, also after Pause,
+    after Resume and for files given up half way.
+  - Resume pressed right after Pause while a download starts is not lost.
+  - A speed-limit window saved shortly before it starts begins on time (it
+    could begin up to 15 s late).
+  - A finished file that could not be looked at for a moment, because another
+    program was reading it, is looked at again. It was called damaged.
+  - A download that waits for a slow server no longer holds up data limits,
+    network changes and what happens when downloads finish.
+  - Two timers that looked at every download each second change only the ones
+    that are due, so long lists cost less.
+
+  VoltGet's windows
+  - The other windows go on working while a file dialog is open or a file is
+    being opened. They all stood still until it was answered.
+  - Signing out or shutting the computer down saves the downloads, as Exit
+    does.
+  - "When everything has finished" waits for a download started during its
+    countdown. It shut the computer down all the same.
+  - A window last used on a monitor that is gone opens on one that is there.
+
+  Command line
+  - "voltget-cli list | head" ends quietly instead of with an error.
+  - The help names the program as it is installed, in every line.
+
+  Package
+  - Replaces 1.0.0~preview1 to 5 and keeps downloads, settings and logins.
+  - 7-Zip is recommended rather than suggested: archives need it.
+  - 7zip-rar is suggested: Debian and Ubuntu leave RAR out of 7zip, and
+    Options > Archives says so.
+  - Manual pages: man voltget, man voltget-cli.

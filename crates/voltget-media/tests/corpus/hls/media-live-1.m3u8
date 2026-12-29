@@ -1,0 +1,16 @@
+#EXTM3U
+# Corpus: live sliding window, reload 1.
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-MEDIA-SEQUENCE:100
+#EXT-X-DISCONTINUITY-SEQUENCE:7
+#EXTINF:4.0,
+live-100.ts
+#EXTINF:4.0,
+live-101.ts
+#EXTINF:4.0,
+live-102.ts
+#EXTINF:4.0,
+live-103.ts
+#EXTINF:4.0,
+live-104.ts

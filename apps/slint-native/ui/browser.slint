@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Browser Integration (windows/BrowserWindow.tsx with OptionsPanels.tsx
+// BrowserCenter): one row a browser on this PC (its extension, VoltGet's
+// native host for it, its state, Connect / Repair / Remove), how to add the
+// extension by hand while it is not in the stores, the connected browsers
+// with Disconnect, and Close. The rows are Options' rows (OptRowView), built
+// by the shell from what it reads; nothing here decides anything.
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, HRow, VCol, Txt, WTxt, WebScrollBar, TrapEdge } from "widgets.slint";
+import { OptRow, OptDialog, OptToast, OptRowView } from "options.slint";
+import "fonts/Inter-Options-latin.ttf";
+
+export component BrowserWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.browser"));
+    icon: @image-url("icon-64.png");
+    preferred-width: 660px;
+    preferred-height: 504px;
+    min-width: 560px;
+    min-height: 420px;
+    no-frame: true;
+    background: Theme.surface;
+    default-font-family: Theme.font == "Inter Variable" ? "Inter Options" : Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in property <[OptRow]> rows;
+    in property <OptDialog> dialog;
+    in property <[OptToast]> toasts;
+    in property <int> row-focus-req;
+    in-out property <length> scroll;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback act(string, string);
+    callback dialog-answer(int);
+    // round 98 (M2): the keyboard stays in the question (TrapEdge): Tab went on to the window behind it,
+    // where Escape closed the whole window
+    property <int> trap-dir;
+    callback focus-step(bool);
+    public function focus-window() { wfs.focus(); }
+    pure function reveal(scroll: length, view: length, y: length, h: length) -> length {
+        if (y >= scroll && y + h <= scroll + view) { return scroll; }
+        if (y + h <= scroll || y >= scroll + view) { return y + h / 2 - view / 2; }
+        return y < scroll ? y : y + h - view;
+    }
+
+    property <bool> scrolls;
+    property <length> range: max(0px, body.preferred-height - page.height);
+    changed range => {
+        if (root.scroll > root.range) { root.scroll = root.range; }
+        if (!root.scrolls && root.range > 0) { root.scrolls = true; }
+        else if (root.scrolls && root.range <= 0) { root.scrolls = false; }
+    }
+
+    wfs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title; fill: Theme.bg;
+                maximized: root.is-max; inactive: root.inactive; max-hot: root.max-hot; max-down: root.max-down;
+                minimize => { root.minimize(); } toggle-maximize => { root.toggle-maximize(); } close => { root.close-request(); }
+            }
+            page := Rectangle {
+                vertical-stretch: 1;
+                accessible-role: groupbox;
+                accessible-label: I18n.t("window.browser");
+                TouchArea {
+                    scroll-event(e) => {
+                        if (root.range <= 0) { return reject; }
+                        root.scroll = clamp(root.scroll - e.delta-y * 100 / 60, 0, root.range);
+                        return accept;
+                    }
+                    FocusScope {
+                        width: parent.width;
+                        height: parent.height;
+                        focus-on-click: false;
+                        focus-on-tab-navigation: false;
+                        key-pressed(e) => {
+                            if (root.range <= 0) { return reject; }
+                            if (e.text == Key.DownArrow) { root.scroll = min(root.range, root.scroll + 40px); return accept; }
+                            if (e.text == Key.UpArrow) { root.scroll = max(0px, root.scroll - 40px); return accept; }
+                            if (e.text == Key.PageDown) { root.scroll = min(root.range, root.scroll + page.height * 0.875); return accept; }
+                            if (e.text == Key.PageUp) { root.scroll = max(0px, root.scroll - page.height * 0.875); return accept; }
+                            if (e.text == Key.End) { root.scroll = root.range; return accept; }
+                            if (e.text == Key.Home) { root.scroll = 0; return accept; }
+                            return reject;
+                        }
+                        Flickable {
+                            width: parent.width;
+                            height: parent.height;
+                            interactive: false;
+                            content-width: self.width;
+                            content-height: self.height;
+                            body := VCol {
+                                y: -root.scroll;
+                                x: I18n.rtl && root.scrolls ? 12px : 0;
+                                width: parent.width - (root.scrolls ? 12px : 0);
+                                height: self.preferred-height;
+                                pad-start: Theme.page-pad;
+                                pad-end: Theme.page-pad;
+                                padding-top: Theme.page-pad;
+                                padding-bottom: Theme.page-pad;
+                                spacing: 0;
+                                for r[i] in root.rows: OptRowView {
+                                    r: r;
+                                    focus-req: root.row-focus-req;
+                                    reveal-req: 0;
+                                    reveal-me: false;
+                                    act(id, v) => { root.act(id, v); }
+                                    focused(y, h) => {
+                                        root.scroll = clamp(root.reveal(root.scroll, page.height, self.y + y, h), 0, root.range);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.scrolls: WebScrollBar {
+                    x: I18n.rtl ? 0 : parent.width - 12px;
+                    height: parent.height;
+                    view-h: page.height;
+                    content-h: body.preferred-height;
+                    scroll <=> root.scroll;
+                }
+            }
+            // .tool-buttons: a line above, Close at the end
+            Rectangle {
+                height: 49px;
+                background: Theme.panel;
+                Rectangle { y: 0; height: 1px; background: Theme.border; }
+                HRow {
+                    y: 1px;
+                    height: 48px;
+                    pad-start: Theme.page-pad;
+                    pad-end: Theme.page-pad;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: Theme.s2;
+                    align: end;
+                    Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+                }
+            }
+        }
+    }
+    if root.toasts.length > 0: VerticalLayout {
+        x: I18n.rtl ? Theme.s3 : root.width - self.width - Theme.s3;
+        y: root.height - 49px - Theme.s3 - self.height;
+        width: min(440px, root.width - 24px);
+        height: self.preferred-height;
+        spacing: Theme.s2;
+        for t in root.toasts: HRow {
+            align: end;
+            Rectangle {
+                width: min(440px, tl.preferred-width);
+                height: tl.preferred-height;
+                border-radius: Theme.r2;
+                background: Theme.raised;
+                drop-shadow-blur: 28px;
+                drop-shadow-offset-y: 10px;
+                drop-shadow-color: Theme.shadow;
+                border-width: 1px;
+                border-color: Theme.menu-ring;
+                accessible-role: AccessibleRole.banner;
+                accessible-label: t.text;
+                tl := HRow {
+                    padding: Theme.s2;
+                    pad-start: Theme.s3;
+                    spacing: Theme.s2;
+                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                        alignment: center;
+                        Icon {
+                            source: t.kind == 0 ? @image-url("icons/check.svg") : t.kind == 2 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                            size: 16px;
+                            tint: t.kind == 0 ? Theme.ok : t.kind == 2 ? Theme.warn : Theme.info;
+                        }
+                    }
+                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: t.text; font-size: Theme.fs-sm; vertical-alignment: center; overflow: elide; color: Theme.text; max-width: 392px; }
+                }
+            }
+        }
+    }
+    // .backdrop .dialog.confirm (ui/ConfirmDialog.tsx): Remove and Disconnect are asked first;
+    // the cancel button has the keyboard first, and Escape answers it
+    if root.dialog.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.dialog-answer(root.dialog.cancel); } }
+        FocusScope {
+            bqt-s := TrapEdge { reached => { if (root.trap-dir < 0) { bqt-e.focus(); } else { root.focus-step(true); } } }
+            key-pressed(e) => {
+                if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { bqt-e.focus(); return accept; } return reject; }
+                if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                if (e.text == Key.Escape) { root.dialog-answer(root.dialog.cancel); return accept; }
+                return reject;
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: min(460px, root.width - 32px);
+                height: dl.preferred-height;
+                border-radius: Theme.r2;
+                background: Theme.raised;
+                drop-shadow-blur: 64px;
+                drop-shadow-offset-y: 24px;
+                drop-shadow-color: Theme.shadow;
+                border-width: 1px;
+                border-color: Theme.menu-ring;
+                accessible-role: AccessibleRole.groupbox;
+                accessible-label: root.dialog.title;
+                accessible-description: root.dialog.body;
+                TouchArea { }
+                dl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    HRow {
+                        spacing: Theme.s2;
+                        padding-bottom: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon {
+                                source: root.dialog.tone == 2 ? @image-url("icons/trash-2.svg") : root.dialog.tone == 1 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                                size: 18px;
+                                tint: root.dialog.tone == 0 ? Theme.info : root.dialog.tone == 1 ? Theme.warn : Theme.error;
+                            }
+                        }
+                        WTxt { layout-order: I18n.rtl ? -2000 : 0; text: root.dialog.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    if root.dialog.body != "": VerticalLayout { padding-bottom: Theme.s2; WTxt { text: root.dialog.body; color: Theme.text-2; wrap: word-wrap; } }
+                    HRow {
+                        padding-top: Theme.s3;
+                        spacing: Theme.s2;
+                        align: end;
+                        for b[i] in root.dialog.buttons: Btn {
+                            layout-order: I18n.rtl ? -1000 * (i + 1) : 0;
+                            text: b;
+                            kind: root.dialog.kinds[i];
+                            clicked => { root.dialog-answer(i); }
+                            init => { if (i == root.dialog.cancel) { self.focus(); } }
+                        }
+                    }
+                }
+            }
+            bqt-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { bqt-s.focus(); } } }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

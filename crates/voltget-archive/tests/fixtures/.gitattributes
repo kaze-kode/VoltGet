@@ -1,0 +1,6 @@
+# These are archives, not text. Never let a checkout rewrite their line
+# endings: a single byte changed makes the fixture a different archive and
+# the tests that read it stop meaning anything.
+*.rar binary
+*.bz2 binary
+*.xz binary

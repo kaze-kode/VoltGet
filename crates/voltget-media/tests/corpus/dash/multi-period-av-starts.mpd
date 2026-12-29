@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: three periods given by start times only (programme, break,
+     programme), video and audio in each, H.264 + AAC throughout. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT30S">
+  <Period id="part1" start="PT0S">
+    <AdaptationSet mimeType="video/mp4" codecs="avc1.64001f">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="p1/v-init.mp4" media="p1/v-$Number$.m4s"/>
+      <Representation id="v1" bandwidth="2000000" width="1280" height="720"/>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" lang="en" codecs="mp4a.40.2">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="p1/a-init.mp4" media="p1/a-$Number$.m4s"/>
+      <Representation id="a1" bandwidth="128000"/>
+    </AdaptationSet>
+  </Period>
+  <Period id="break" start="PT10S">
+    <AdaptationSet mimeType="video/mp4" codecs="avc3.4d401f">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="ad/v-init.mp4" media="ad/v-$Number$.m4s"/>
+      <Representation id="adv" bandwidth="1000000" width="1280" height="720"/>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" lang="en" codecs="mp4a.40.5">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="ad/a-init.mp4" media="ad/a-$Number$.m4s"/>
+      <Representation id="ada" bandwidth="64000"/>
+    </AdaptationSet>
+  </Period>
+  <Period id="part2" start="PT15S">
+    <AdaptationSet mimeType="video/mp4" codecs="avc1.64001f">
+      <SegmentTemplate timescale="1000" duration="5000" startNumber="3" initialization="p1/v-init.mp4" media="p1/v-$Number$.m4s"/>
+      <Representation id="v1" bandwidth="2000000" width="1280" height="720"/>
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" lang="en" codecs="mp4a.40.2">
+      <SegmentTemplate timescale="1000" duration="5000" startNumber="3" initialization="p1/a-init.mp4" media="p1/a-$Number$.m4s"/>
+      <Representation id="a1" bandwidth="128000"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

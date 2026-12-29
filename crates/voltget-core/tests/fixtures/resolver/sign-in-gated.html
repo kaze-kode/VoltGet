@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Resolver corpus. Class: a download page whose link is behind the site's
+     sign-in. The page has no password field; its download link either
+     answers 401 or redirects to a sign-in page ({GATE} picks which).
+     Expected: sign_in_required (before: no_link). Nothing is signed in to,
+     and the sign-in page is never submitted. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>report-2026.zip - Lumen Share</title>
+</head>
+<body>
+<h1>report-2026.zip</h1>
+<p>Members can download this file.</p>
+<a href="/{GATE}/Ab12cd34/report-2026.zip" download>Download</a>
+</body>
+</html>

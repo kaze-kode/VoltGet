@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Resolver corpus. Class: a link that says when it expires. The page hands
+     out a signed link with an Expires of {EXPIRES} and a signature ({SIG})
+     that changes when it is renewed. Expected: landing_page, high, with
+     expires_in; the proactive-refresh plan falls before the expiry; reading
+     the page again (the old link excluded) gives the renewed one. -->
+<html>
+<head><meta charset="utf-8"><title>report-2026.zip</title></head>
+<body>
+<a id="downloadButton" href="/cdn/Ab12cd34/report-2026.zip?Expires={EXPIRES}&amp;Signature={SIG}">Download report-2026.zip</a>
+</body>
+</html>

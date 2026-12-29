@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">Torrentler bu proxy’yi kullanmaz: onları yalnızca bir SOCKS5 proxy’si taşıyabilir, bu yüzden torrent trafiği doğrudan gider.</string>
+    <string name="proxy_torrents_through">Torrentler de bu proxy’yi kullanır: eş bağlantıları ve HTTP(S) izleyicileri. DHT, yerel keşif ve UDP izleyicileri kapalıdır ve VoltGet gelen eşleri kabul etmez.</string>
+    <string name="error_network">Bir ağ hatası indirmeyi kesintiye uğrattı.</string>
+    <string name="error_rejected">Sunucu isteği reddetti.</string>
+    <string name="error_auth_required">Sunucu oturum açmanızı istiyor veya oturumun süresi doldu.</string>
+    <string name="error_resource_changed">İndirme sırasında dosya sunucuda değişti.</string>
+    <string name="error_storage">Dosya kaydedilemedi — boş alanı ve klasör izinlerini denetleyin.</string>
+    <string name="error_integrity">Dosya bütünlük denetiminden geçemedi.</string>
+    <string name="error_no_interface">Kullanılabilir ağ bağlantısı yok.</string>
+    <string name="error_invalid_request">Bağlantı geçerli değil.</string>
+    <string name="error_unsupported">Bu tür indirme desteklenmiyor.</string>
+    <string name="error_internal">Beklenmeyen bir hata oluştu.</string>
+    <string name="media_live">Canlı</string>
+    <string name="error_http_forbidden">Sunucu bu dosyaya erişimi reddetti.</string>
+    <string name="error_http_not_found">Sunucuda bu dosya yok. Bağlantı eskimiş olabilir.</string>
+    <string name="error_http_gone">Dosya sunucudan kaldırılmış.</string>
+    <string name="error_http_server_error">Sunucuda bir sorun oluştu. VoltGet yeniden deneyecek.</string>
+    <string name="error_http_throttled">Sunucu, VoltGet’in kabul ettiğinden uzun beklemesini istedi. Daha sonra yeniden deneyin.</string>
+    <string name="error_dns_failed">Sunucunun adı bulunamadı. Adresi ve bağlantınızı denetleyin.</string>
+    <string name="error_tls_failed">Sunucuyla güvenli bağlantı kurulamadı.</string>
+    <string name="error_proxy_auth_rejected">Proxy kullanıcı adını veya parolayı kabul etmedi.</string>
+    <string name="error_proxy_failed">Proxy’ye ulaşılamadı veya bağlantıyı reddetti.</string>
+    <string name="error_insecure_redirect">Sunucu bu indirmeyi HTTPS’ten şifresiz HTTP’ye geçirmeye çalıştı; VoltGet onu durdurdu.</string>
+    <string name="error_torrent_invalid">Bu magnet bağlantısı veya torrent dosyası geçerli değil.</string>
+    <string name="error_torrent_unsafe_path">Torrent kendi klasörünün dışında bir dosya belirtiyor; VoltGet onu durdurdu.</string>
+    <string name="error_torrent_no_peers">Bu torrentin ayrıntılarını gönderen başka bir eş olmadı.</string>
+    <string name="error_torrent_engine_failed">Torrent motoru bu torrentle devam edemedi.</string>
+    <string name="error_torrent_already_added">Bu torrent zaten listede.</string>
+    <string name="error_media_drm_protected">Bu yayın korumalı (DRM), bu yüzden onu yalnızca lisanslı bir oynatıcı oynatabilir. VoltGet bu korumayı aşmaz.</string>
+    <string name="error_media_manifest_invalid">Akışın oynatma listesi veya bildirimi kullanılamıyor.</string>
+    <string name="error_media_not_a_stream">Bu adres bir HLS oynatma listesi veya DASH bildirimi değil.</string>
+    <string name="error_media_choice_gone">Seçtiğiniz kalite artık sunulmuyor. Yerine başka bir şey indirilmedi. Yeniden seçin.</string>
+    <string name="error_source_sign_in_required">Bu indirme için oturum açmanız gerekiyor. Tarayıcınızda siteye giriş yapın ve indirmeyi oradan başlatın.</string>
+    <string name="error_source_needs_browser">Bağlantı yalnızca bir tarayıcının geçebileceği bir sayfa açtı: sayfanın kendi betiğine, insan olduğunuzun doğrulanmasına, bir forma veya yeni bir bağlantıya ihtiyacı var. İndirmeyi tarayıcınızda o sayfadan başlatın; VoltGet devamını getirir.</string>
+    <string name="wait_queue_full">Kuyruğunda boş yer bekleniyor</string>
+    <string name="wait_queue_stopped">Kuyruğunun başlaması bekleniyor</string>
+    <string name="wait_offline">Ağ bağlantısı bekleniyor</string>
+    <string name="wait_global_limit">Bekliyor: VoltGet zaten izin verilen en fazla eşzamanlı indirmeyi çalıştırıyor</string>
+    <string name="wait_quota">Bir veri kotası doldu</string>
+    <string name="wait_excluded_route">Bekliyor: sistem bu torrenti hariç tuttuğunuz bir ağ bağdaştırıcısı üzerinden gönderecek</string>
+    <string name="wait_user">Kararınızı bekliyor</string>
+    <string name="wait_retrying">Yeniden denemeyi bekliyor</string>
+    <string name="wait_credentials">Oturum bekleniyor</string>
+    <string name="wait_scheduled">Bekliyor</string>
+</resources>

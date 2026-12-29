@@ -1,0 +1,7 @@
+{
+  "_about": "The extension ids each store assigns when VoltGet is first published there. The native host allows these ids in addition to the one the unpacked extension's key fixes (crates/voltget-browser/src/origin.rs reads this file at build time), and `node scripts/pack-extension.js --release` refuses to pack while any store id is still null. Fill each in from the store's developer dashboard after the first submission; never invent one. Brave and Vivaldi install from the Chrome Web Store and use its id.",
+  "chrome_web_store": { "id": null, "serves": ["chrome", "brave", "vivaldi"], "package": "chromium" },
+  "edge_add_ons": { "id": null, "serves": ["edge"], "package": "chromium" },
+  "opera_add_ons": { "id": null, "serves": ["opera"], "package": "chromium" },
+  "firefox_amo": { "id": "voltget@voltget.app", "serves": ["firefox"], "package": "firefox" }
+}

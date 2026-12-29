@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: two periods (an inserted clip, then the programme). -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT40S">
+  <Period id="ad" duration="PT10S">
+    <BaseURL>https://ads.example.test/clip/</BaseURL>
+    <AdaptationSet mimeType="video/mp4">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="init.mp4" media="$Number$.m4s"/>
+      <Representation id="ad-v" bandwidth="1000000" width="1280" height="720"/>
+    </AdaptationSet>
+  </Period>
+  <Period id="main" duration="PT30S">
+    <AdaptationSet mimeType="video/mp4">
+      <SegmentTemplate timescale="1000" duration="5000" initialization="main/init.mp4" media="main/$Number$.m4s"/>
+      <Representation id="main-v" bandwidth="2500000" width="1280" height="720"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

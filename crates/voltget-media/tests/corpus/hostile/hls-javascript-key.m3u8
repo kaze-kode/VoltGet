@@ -1,0 +1,7 @@
+#EXTM3U
+# Hostile: an AES-128 key URI with a script scheme.
+#EXT-X-TARGETDURATION:6
+#EXT-X-KEY:METHOD=AES-128,URI="javascript:alert(1)"
+#EXTINF:6.0,
+s0.ts
+#EXT-X-ENDLIST

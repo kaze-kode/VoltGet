@@ -1,0 +1,33 @@
+[package]
+name = "voltget-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Headless driver, diagnostics and benchmark harness for the VoltGet core."
+
+# Named as it ships. Not `voltget`: Windows file names ignore case, so
+# `voltget.exe` is `VoltGet.exe` (the app) in a shared target folder, and the
+# one built last replaced the other — the release staged the app as the CLI.
+[[bin]]
+name = "voltget-cli"
+path = "src/main.rs"
+
+[features]
+# The core's experiment knobs (RC2 issue 11, VOLTGET_EXP_*), for A/B
+# measurements with this binary. Nothing in the product enables it.
+exp-knobs = ["voltget-core/exp-knobs"]
+
+[dependencies]
+voltget-core = { path = "../voltget-core" }
+voltget-local-api = { path = "../voltget-local-api" }
+tokio = { workspace = true, features = ["io-std"] }
+serde_json = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[build-dependencies]
+voltget-versioninfo = { path = "../voltget-versioninfo" }
+
+[dev-dependencies]
+voltget-app-api = { path = "../voltget-app-api" }
+voltget-testserver = { path = "../voltget-testserver" }

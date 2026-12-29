@@ -1,0 +1,830 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// VoltGet's controls, drawn as desktop.css draws them: .btn, .tb-btn, .input,
+// select.input, .chip, .menu, .seg, the caption buttons and the title bar.
+// Accessible names are the visible text (or aria-label), as WebView2 exposed
+// them: the benchmark harness and screen readers find controls by name.
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+
+// dir=rtl (Arabic, Farsi) mirrors every row as the WebView2 document does.
+// HRow is a HorizontalLayout in reading order: its children carry
+// `layout-order` (0 in LTR, so nothing moves; descending in RTL, so the row
+// runs right to left); `pad-start` / `pad-end` are padding-inline-start /
+// -end, and `align` start / end swap sides in RTL (justify-content).
+export component HRow inherits HorizontalLayout {
+    in property <length> pad-start: self.padding;
+    in property <length> pad-end: self.padding;
+    in property <LayoutAlignment> align: LayoutAlignment.stretch;
+    padding-left: I18n.rtl ? pad-end : pad-start;
+    padding-right: I18n.rtl ? pad-start : pad-end;
+    alignment: !I18n.rtl ? align : align == LayoutAlignment.start ? LayoutAlignment.end : align == LayoutAlignment.end ? LayoutAlignment.start : align;
+}
+
+// A column with logical side paddings.
+export component VCol inherits VerticalLayout {
+    in property <length> pad-start: self.padding;
+    in property <length> pad-end: self.padding;
+    padding-left: I18n.rtl ? pad-end : pad-start;
+    padding-right: I18n.rtl ? pad-start : pad-end;
+}
+
+// Text aligned to the start of the line (text-align: start): the right edge
+// under dir=rtl (Slint's own `start` is the left edge in either direction).
+// A Latin run (a file name, a size) keeps its own direction.
+export component Txt inherits Text {
+    horizontal-alignment: I18n.align-start;
+}
+
+// A <bdi> (dir="auto") given the line's width: its start is that of its own
+// text, so a Latin file name sits at the left even in an Arabic window, as
+// the WebView2 build shows the Progress window's and the inspector's name.
+export component Bdi inherits Text {
+    horizontal-alignment: I18n.rtl-text(self.text) ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+}
+
+// A wrapped text as CSS lays it out. As tall as its lines at its own width: a
+// layout around it can measure a text at another width (the layout's cross-axis
+// constraint), so it says its own height. Each line `css-lh` em and fractional,
+// as Chromium's (D14, D15): Slint's own lines (its font's ascent to descent,
+// the whole rounded up to a pixel) are counted, and the box is that many lines
+// of the CSS line height: the language's `--lh`, or `--help-lh` for .opt-help.
+export component WTxt inherits Txt {
+    in property <float> css-lh: Theme.lh;
+    property <length> fs: self.font-size > 0px ? self.font-size : Theme.fs;
+    out property <length> line: self.font-metrics.ascent - self.font-metrics.descent;
+    property <int> lines: max(1, round(self.preferred-height / max(1px, line)));
+    out property <length> css-h: lines * fs * css-lh;
+    height: css-h;
+    wrap: word-wrap;
+}
+
+export component Icon inherits Image {
+    in property <length> size: 16px;
+    in property <color> tint: Theme.text;
+    width: size;
+    height: size;
+    colorize: tint;
+    image-fit: contain;
+    accessible-role: none;
+}
+
+// .btn and its variants. `kind`: 0 normal, 1 primary, 2 ghost, 3 danger.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <string> label: text;
+    in property <string> help;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <int> kind: 0;
+    in property <bool> small: false;
+    in property <bool> enabled: true;
+    in property <bool> pending: false;
+    in property <length> icon-size: 18px;
+    in property <color> icon-tint: kind == 1 ? Theme.on-accent : (enabled ? Theme.text : Theme.text-disabled);
+    in property <length> font-size: small ? Theme.fs-sm : Theme.fs;
+    in property <int> font-weight: kind == 1 ? 600 : 400;
+    in property <length> pad: small ? Theme.s2 : Theme.s3;
+    callback clicked;
+    out property <bool> has-hover: ta.has-hover;
+    out property <bool> pressed: ta.pressed;
+    out property <bool> has-focus: fs.has-focus;
+    in property <int> focus-req;
+    changed focus-req => { if (focus-req > 0) { fs.focus(); } }
+
+    min-width: small ? 26px : 0;
+    horizontal-stretch: 0;
+    height: small ? 26px : Theme.control-h;
+    // the row holds the side padding already; the border is 1 px a side
+    preferred-width: row.preferred-width + 2px;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: kind == 1 ? (enabled ? Theme.accent : Theme.border) : kind == 2 ? transparent : Theme.border-strong;
+    background: kind == 1
+        ? (!enabled ? Theme.hover : ta.pressed ? Theme.accent-press : ta.has-hover ? Theme.accent-hover : Theme.accent)
+        : kind == 2
+            ? (enabled && ta.pressed ? Theme.press : enabled && ta.has-hover ? Theme.hover : transparent)
+            : (enabled && ta.pressed ? Theme.press.mix(Theme.raised, 0.5) : enabled && ta.has-hover ? Theme.hover.mix(Theme.raised, 0.6) : Theme.raised);
+    opacity: !enabled && kind != 1 ? 0.8 : 1;
+    animate background { duration: Theme.dur; }
+
+    accessible-role: button;
+    accessible-label: label;
+    // `title`: the hint UI Automation gives as HelpText
+    accessible-description: help;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (enabled) { root.clicked(); } }
+    forward-focus: fs;
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            // Slint gives keys to the focused scope even once it is disabled (a dialog's
+            // held approve button, batch 3 review): a disabled button never clicks
+            if (!root.enabled) { return reject; }
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    row := HRow {
+        align: center;
+        spacing: 6px;
+        pad-start: pad;
+        pad-end: pad;
+        if has-icon: VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: center;
+            Icon { source: icon; size: icon-size; tint: icon-tint; opacity: pending ? 0.55 : 1; }
+        }
+        if text != "": Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0;
+            text: root.text;
+            vertical-alignment: center;
+            font-size: root.font-size;
+            font-weight: root.font-weight;
+            color: kind == 1 ? (enabled ? Theme.on-accent : Theme.text-disabled) : !enabled ? Theme.text-disabled : kind == 3 ? Theme.error : Theme.text;
+            overflow: elide;
+        }
+    }
+    if fs.has-focus && fs.enabled: Rectangle {
+        border-radius: Theme.r2;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+    // round 98: on a primary button that ring is the accent on the accent and could not be seen (after Tab in a
+    // question nothing showed where the keyboard was); a second ring inside it, in the button's text colour
+    if fs.has-focus && fs.enabled && kind == 1: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: Theme.r2 - 2px;
+        border-width: 1px;
+        border-color: Theme.on-accent;
+    }
+}
+
+// The title bar's minimize / maximize / close (`.pw-caption`), 46 × caption height.
+export component CaptionBtn inherits Rectangle {
+    in property <int> kind; // 0 minimize, 1 maximize, 2 restore, 3 close
+    in property <string> label;
+    in property <length> h: 34px;
+    in property <bool> inactive: false;
+    in property <bool> last: false;
+    in property <bool> maximized: false;
+    // Hover / press over maximize come from the shell (Snap Layouts: Windows owns the pointer there).
+    in property <bool> hot: false;
+    in property <bool> down: false;
+    in property <color> text-color: Theme.text;
+    callback clicked;
+    width: 46px;
+    height: h;
+    // the window's rounded top-end corner (border-start-end-radius)
+    border-top-right-radius: last && !maximized && !I18n.rtl ? 8px : 0;
+    border-top-left-radius: last && !maximized && I18n.rtl ? 8px : 0;
+    background: kind == 3 && (ta.has-hover || hot) ? #c42b1c
+        : (ta.pressed || down) ? Theme.caption-hover.mix(text-color, 0.94)
+        : (ta.has-hover || hot) ? Theme.caption-hover : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Image {
+        width: 11px;
+        height: 11px;
+        source: kind == 0 ? @image-url("glyphs/cap-min.svg") : kind == 1 ? @image-url("glyphs/cap-max.svg") : kind == 2 ? @image-url("glyphs/cap-restore.svg") : @image-url("glyphs/cap-close.svg");
+        colorize: kind == 3 && (ta.has-hover || hot) ? #ffffff : (inactive && !ta.has-hover && !hot) ? Theme.text-3 : text-color;
+        accessible-role: none;
+    }
+}
+
+// The brand mark at the title bar's start (`.titlebar-logo`, 20 × 17).
+export component VoltMark inherits Image {
+    source: Theme.dark ? @image-url("glyphs/mark-dark.svg") : @image-url("glyphs/mark-light.svg");
+    image-fit: contain;
+    accessible-role: none;
+}
+
+// VoltGet's own title bar (main/TitleBar.tsx): logo, title, window controls.
+// Dragging, double-click, Aero Snap and the system menu come from Windows
+// (the shell answers WM_NCHITTEST with HTCAPTION over this bar).
+export component TitleBar inherits Rectangle {
+    in property <string> title: "VoltGet";
+    in property <bool> maximizable: true;
+    in property <bool> minimizable: true;
+    in property <bool> maximized: false;
+    in property <bool> inactive: false;
+    in property <bool> max-hot: false;
+    in property <bool> max-down: false;
+    in property <length> h: Theme.titlebar-h;
+    in property <color> fill: Theme.topbar;
+    in property <length> title-size: 13px;
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+    height: h;
+    background: fill;
+    HRow {
+        pad-start: 12px;
+        spacing: 8px;
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: center;
+            VoltMark { width: 20px; height: 17px; opacity: inactive ? 0.6 : 1; }
+        }
+        Txt { layout-order: I18n.rtl ? -2000 : 0;
+            text: root.title;
+            vertical-alignment: center;
+            font-size: title-size;
+            font-weight: 600;
+            letter-spacing: 0.13px;
+            color: inactive ? Theme.text-3 : Theme.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        HRow { layout-order: I18n.rtl ? -3000 : 0;
+            spacing: 0;
+            if minimizable: CaptionBtn { layout-order: I18n.rtl ? -1000 : 0;
+                kind: 0; h: root.h; inactive: root.inactive; label: I18n.t("chrome.minimize");
+                clicked => { root.minimize(); }
+            }
+            if maximizable: CaptionBtn { layout-order: I18n.rtl ? -2000 : 0;
+                kind: maximized ? 2 : 1; h: root.h; inactive: root.inactive; hot: max-hot; down: max-down;
+                label: maximized ? I18n.t("chrome.restore") : I18n.t("chrome.maximize");
+                clicked => { root.toggle-maximize(); }
+            }
+            CaptionBtn { layout-order: I18n.rtl ? -3000 : 0;
+                kind: 3; h: root.h; inactive: root.inactive; last: true; maximized: root.maximized;
+                label: I18n.t("common.close");
+                clicked => { root.close(); }
+            }
+        }
+    }
+}
+
+// The window's edge (`.app::after`): a slate line with Volt yellow fading
+// along it from the top-left and bottom-right corners; quieter when inactive;
+// none when maximized.
+export component WindowEdge inherits Rectangle {
+    in property <bool> inactive: false;
+    in property <bool> maximized: false;
+    property <color> glow: inactive ? Theme.main-edge-glow-idle : Theme.main-edge-glow;
+    visible: !maximized;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.main-edge;
+    // top-left: 220 px along the top, 60 px down the side
+    Rectangle { x: 0; y: 0; width: min(220px, parent.width); height: 1px; background: @linear-gradient(90deg, glow 0%, glow.transparentize(0.6) 45%, glow.transparentize(1) 100%); }
+    Rectangle { x: 0; y: 0; width: 1px; height: min(60px, parent.height); background: @linear-gradient(180deg, glow 0%, glow.transparentize(0.6) 45%, glow.transparentize(1) 100%); }
+    // bottom-right: 260 px along the bottom, 70 px up the side
+    Rectangle { x: parent.width - self.width; y: parent.height - 1px; width: min(260px, parent.width); height: 1px; background: @linear-gradient(270deg, glow 0%, glow.transparentize(0.6) 45%, glow.transparentize(1) 100%); }
+    Rectangle { x: parent.width - 1px; y: parent.height - self.height; width: 1px; height: min(70px, parent.height); background: @linear-gradient(0deg, glow 0%, glow.transparentize(0.6) 45%, glow.transparentize(1) 100%); }
+}
+
+// .input — a one-line text field.
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <color> placeholder-color: Theme.placeholder;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> invalid: false;
+    in property <bool> mono: false;
+    // <input dir="ltr">: a URL, a path, a key — left to right in every language
+    in property <bool> ltr: false;
+    property <bool> mirrored: I18n.rtl && !ltr;
+    in property <length> font-size: Theme.fs;
+    in property <length> h: Theme.control-h;
+    in property <bool> emphasis-focus: true;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> read-only;
+    // a value the owner holds: the box shows it again whenever it changes there
+    in property <string> sync;
+    changed sync => { root.text = sync; }
+    // each change of a non-zero request puts the keyboard here
+    in property <int> focus-req;
+    changed focus-req => { if (focus-req > 0) { ti.focus(); } }
+    out property <bool> has-focus: ti.has-focus;
+    callback edited(string);
+    callback accepted(string);
+    public function focus-input() { ti.focus(); }
+    public function select-all() { ti.select-all(); }
+    height: h;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: invalid ? Theme.error : ti.has-focus ? Theme.focus : Theme.border-strong;
+    background: Theme.input;
+    forward-focus: ti;
+    // .input:focus / .search:focus-within: the 1 px border in --focus and `box-shadow: 0 0 0 1px var(--focus)`, a
+    // second pixel outside the box
+    if ti.has-focus && root.emphasis-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+    accessible-role: text-input;
+    accessible-label: label;
+    // a masked box (a password) says nothing of what is in it
+    accessible-value: root.input-type == InputType.password ? "" : ti.text;
+    accessible-placeholder-text: placeholder;
+    accessible-enabled: enabled;
+    accessible-action-set-value(v) => { ti.text = v; root.text = v; root.edited(v); }
+    HRow {
+        pad-start: I18n.rtl && root.ltr ? Theme.s2 : Theme.s2 + (ti.has-focus ? -1px : 0);
+        pad-end: I18n.rtl && root.ltr ? Theme.s2 + (ti.has-focus ? -1px : 0) : Theme.s2;
+        @children
+        ti := TextInput { layout-order: root.mirrored ? -1000 : 0;
+            horizontal-alignment: root.mirrored ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+            text <=> root.text;
+            enabled: root.enabled;
+            input-type: root.input-type;
+            read-only: root.read-only;
+            vertical-alignment: center;
+            font-size: root.font-size;
+            font-family: mono ? Theme.mono : Theme.font;
+            // .input keeps --text when disabled (its rule outranks the browser's :disabled grey)
+            color: Theme.text;
+            selection-background-color: Theme.accent.transparentize(0.55);
+            selection-foreground-color: Theme.text;
+            single-line: true;
+            accessible-role: none;
+            edited => { root.edited(self.text); }
+            accepted => { root.accepted(self.text); }
+            Text { accessible-role: none;
+                horizontal-alignment: root.mirrored ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+                visible: ti.text == "";
+                text: root.placeholder;
+                color: root.placeholder-color;
+                font-size: root.font-size;
+                vertical-alignment: center;
+                width: parent.width;
+                height: parent.height;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// select.input, drawn as WebView2's Fluent <select>: the value and a chevron;
+// the choices in a VoltGet menu.
+export component Select inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current: 0;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <length> font-size: Theme.fs;
+    in property <length> h: Theme.control-h;
+    // the owner holds the choice: a pick is only reported, and the owner's
+    // value comes back through `current`
+    in property <bool> controlled;
+    in property <int> focus-req;
+    changed focus-req => { if (focus-req > 0) { fs.focus(); } }
+    out property <bool> has-focus: fs.has-focus;
+    callback chosen(int);
+    function pick(i: int) { if (!controlled) { current = i; } root.chosen(i); }
+    height: h;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: fs.has-focus ? Theme.focus : Theme.border-strong;
+    // .input:focus / .search:focus-within: the 1 px border in --focus and `box-shadow: 0 0 0 1px var(--focus)`, a
+    // second pixel outside the box
+    if fs.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+    background: ta.has-hover && enabled ? Theme.hover.mix(Theme.input, 0.5) : Theme.input;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: options[current];
+    accessible-enabled: enabled;
+    accessible-expandable: true;
+    accessible-expanded: false;
+    accessible-action-expand => { popup.show(); }
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow && current < options.length - 1) { root.pick(current + 1); return accept; }
+            if (e.text == Key.UpArrow && current > 0) { root.pick(current - 1); return accept; }
+            if (e.text == " " || e.text == "\n") { popup.show(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { fs.focus(); popup.show(); }
+    }
+    HRow {
+        pad-start: Theme.s2 + 4px;
+        pad-end: 8px;
+        spacing: 6px;
+        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -1000 : 0;
+            text: options[current];
+            vertical-alignment: center;
+            font-size: root.font-size;
+            // .input keeps --text when disabled
+            color: Theme.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+            alignment: center;
+            Icon { source: @image-url("icons/chevron-down.svg"); size: 14px; tint: enabled ? Theme.text : Theme.text-disabled; }
+        }
+    }
+    popup := PopupWindow {
+        x: I18n.rtl ? root.width - self.width : 0;
+        y: root.height + 2px;
+        width: max(root.width, 160px);
+        Rectangle {
+            background: Theme.raised;
+            border-radius: Theme.r2;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: Theme.shadow;
+            VerticalLayout {
+                padding: 3px;
+                for o[i] in options: Rectangle {
+                    height: Theme.menu-item-h + 2px;
+                    border-radius: Theme.r1;
+                    background: oi.has-hover ? Theme.selected : i == current ? Theme.hover : transparent;
+                    accessible-role: list-item;
+                    accessible-label: o;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == current;
+                    accessible-action-default => { root.pick(i); popup.close(); }
+                    oi := TouchArea { clicked => { root.pick(i); } }
+                    Text { horizontal-alignment: I18n.align-start; accessible-role: none; x: I18n.rtl ? parent.width - self.width - Theme.s2 : Theme.s2; text: o; vertical-alignment: center; height: parent.height; font-size: root.font-size; color: Theme.text; }
+                }
+            }
+        }
+    }
+}
+
+export component Checkbox inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    height: max(20px, t.preferred-height);
+    accessible-role: checkbox;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (enabled) { checked = !checked; root.toggled(checked); } }
+    // round 98 (A8, R13, M13): Tab reaches the box and Space ticks it, as a web check box; a ring shows where
+    // the keyboard is (the box had a pointer area only, so a keyboard user could not tick it at all)
+    forward-focus: cfs;
+    cfs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (!root.enabled) { return reject; }
+            if (e.text == " ") { checked = !checked; root.toggled(checked); return accept; }
+            return reject;
+        }
+    }
+    TouchArea { enabled: root.enabled; clicked => { cfs.focus(); checked = !checked; root.toggled(checked); } }
+    HRow {
+        spacing: 8px;
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: center;
+            Rectangle {
+                width: 15px;
+                height: 15px;
+                border-radius: 3px;
+                border-width: checked ? 0 : 1px;
+                border-color: Theme.text-2;
+                background: checked ? Theme.accent : Theme.input;
+                if checked: Icon { source: @image-url("icons/check.svg"); size: 12px; tint: Theme.on-accent; }
+                if cfs.has-focus && cfs.enabled: Rectangle { x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: 5px; border-width: 2px; border-color: Theme.focus; }
+            }
+        }
+        t := Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.text; vertical-alignment: center; color: enabled ? Theme.text : Theme.text-disabled; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+}
+
+export component Radio inherits Rectangle {
+    in property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback picked();
+    height: max(20px, l.preferred-height);
+    accessible-role: radio-button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.picked(); }
+    TouchArea { enabled: root.enabled; clicked => { root.picked(); } }
+    l := HRow {
+        spacing: 8px;
+        // the circle before the label (@children, order 0): after it in the sorted order, on its right, in RTL
+        VerticalLayout {
+            layout-order: I18n.rtl ? 1 : 0;
+            alignment: center;
+            Rectangle {
+                width: 15px;
+                height: 15px;
+                border-radius: 7.5px;
+                border-width: checked ? 4px : 1px;
+                border-color: checked ? Theme.accent : Theme.text-2;
+                background: checked ? Theme.on-accent : Theme.input;
+            }
+        }
+        @children
+    }
+}
+
+// .seg — the segmented range bar: `fills` 0..1 per slice.
+export component SegBar inherits Rectangle {
+    in property <[float]> fills;
+    in property <length> seg-h: 14px;
+    in property <length> gap: 2px;
+    in property <length> radius: 1.5px;
+    in property <color> full-color: Theme.range-committed;
+    in property <color> empty-color: Theme.range-remaining;
+    // Light: what is in has a darker foot, so it is not told by its hue alone (F20)
+    property <brush> full: !Theme.dark && (full-color == Theme.range-committed || full-color == Theme.bar-active)
+        ? @linear-gradient(180deg, full-color 0%, full-color 82%, Theme.range-edge 82%, Theme.range-edge 100%) : full-color;
+    height: seg-h;
+    accessible-role: none;
+    HRow {
+        spacing: gap;
+        for f[ri] in fills: Rectangle { layout-order: I18n.rtl ? -(1000 + ri) : 0;
+            min-width: 2px;
+            horizontal-stretch: 1;
+            border-radius: radius;
+            background: f >= 1 ? full : empty-color;
+            if f > 0 && f < 1: Rectangle {
+                x: I18n.rtl ? parent.width - self.width : 0;
+                width: parent.width * f;
+                border-radius: radius;
+                background: full;
+            }
+        }
+    }
+}
+
+// One entry of a .menu (menus, context menus, dropdowns).
+export struct MenuEntry {
+    id: string,
+    text: string,
+    shortcut: string,
+    enabled: bool,
+    separator: bool,
+    checked: bool,
+    checkable: bool,
+    danger: bool,
+    submenu: bool,
+    icon: int,          // in the check column: 1 key, 2 connected (ok), 3 warning
+    stays: bool,        // choosing it leaves the menu open, its entries read again
+}
+
+// The thin scrollbar of a scrolling box (desktop.css ::-webkit-scrollbar):
+// a 12 px track, the thumb inset 3 px on every side, --border-strong, and
+// --text-3 under the pointer.
+export component WebScrollBar inherits Rectangle {
+    in property <length> view-h;
+    in property <length> content-h;
+    in-out property <length> scroll;    // how far the content is scrolled (>= 0)
+    property <length> range: max(0px, content-h - view-h);
+    property <length> thumb-h: max(18px, root.height * view-h / max(1px, content-h));
+    property <length> grab;
+    width: 12px;
+    accessible-role: none;
+    th := Rectangle {
+        y: range > 0 ? (root.height - thumb-h) * scroll / range : 0;
+        height: thumb-h;
+        Rectangle {
+            x: 3px;
+            y: 3px;
+            width: parent.width - 6px;
+            height: parent.height - 6px;
+            border-radius: 3px;
+            background: ta.has-hover || ta.pressed ? Theme.text-3 : Theme.border-strong;
+        }
+        ta := TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { root.grab = self.mouse-y; }
+            }
+            moved => {
+                if (self.pressed && root.height > thumb-h) {
+                    root.scroll = max(0px, min(range, root.scroll + (self.mouse-y - root.grab) * range / (root.height - thumb-h)));
+                }
+            }
+        }
+    }
+}
+
+// Keyboard movement and type-ahead in a menu (ui/Menu.tsx): the shell
+// answers, since a .slint function cannot walk a model.
+export global MenuNav {
+    // (entries, from, +1/-1 or 0 = first, 2 = last) -> the next focusable index
+    pure callback step([MenuEntry], int, int) -> int;
+    // the next focusable item after `from` whose label starts with the key's letter, or -1
+    pure callback find([MenuEntry], int, string) -> int;
+    // the top of row `i` inside the panel's padding
+    pure callback top([MenuEntry], int, length) -> length;
+}
+
+// One .menu (ui/Menu.tsx) with its rows; the window places it, opens its
+// submenu and closes it. An item is active under the pointer or the keyboard
+// (selected background + a 2 px focus outline). Taller than `max-h`, it
+// scrolls, and the keyboard's item is kept in view.
+export component MenuPanel inherits Rectangle {
+    in property <[MenuEntry]> entries;
+    in property <length> max-h: 100000px;
+    in property <int> open-sub: -1;           // the row whose submenu is open
+    in-out property <int> active: -1;
+    in-out property <length> scroll;
+    out property <length> content-h: lay.preferred-height;
+    out property <bool> scrolls: content-h > max-h;
+    callback activated(int);                  // an item (not a submenu) was chosen
+    callback sub-request(int, bool);          // open row i's submenu (by the keyboard?)
+    callback hovered(int);                    // the pointer is over row i
+    callback pointer-in();
+    callback close(bool);                     // Escape (true) or the arrow out of a submenu
+    callback nudge(int, int);                 // Ctrl+Up / Ctrl+Down on a row that stays: move it by -1 / 1
+    callback sideways(int);                   // the arrow towards the next menu, -1/+1 in reading order
+    in property <bool> is-sub;
+    public function take-focus(first: bool) {
+        active = first ? MenuNav.step(entries, -1, 0) : -1;
+        scroll = 0;
+        fs.focus();
+    }
+    pure public function row-top(i: int) -> length {
+        return 3px + MenuNav.top(entries, i, Theme.menu-item-h) - scroll;
+    }
+    function run(i: int, kbd: bool) {
+        if (i >= 0 && entries[i].enabled && !entries[i].separator) {
+            if (entries[i].submenu) { root.sub-request(i, kbd); } else { root.activated(i); }
+        }
+    }
+    changed active => {
+        if (active >= 0) {
+            let t = MenuNav.top(entries, active, Theme.menu-item-h);
+            // the rows' height from the model: the layout may not have caught up yet
+            let v = min(MenuNav.top(entries, entries.length, Theme.menu-item-h) + 6px, max-h) - 6px;
+            if (t < scroll) { scroll = t; }
+            if (t + Theme.menu-item-h > scroll + v) { scroll = t + Theme.menu-item-h - v; }
+        }
+    }
+    width: min(360px, max(200px, lay.preferred-width + (scrolls ? 12px : 0)));
+    height: min(content-h, max-h);
+    // --shadow-menu: the drop shadow and a 1 px ring outside the box
+    ring := Rectangle {
+        x: -1px;
+        y: -1px;
+        width: parent.width + 2px;
+        height: parent.height + 2px;
+        border-radius: Theme.r2 + 1px;
+        background: Theme.menu-ring;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: Theme.shadow;
+    }
+    box := Rectangle {
+        background: Theme.raised;
+        border-radius: Theme.r2;
+        clip: true;
+    }
+    accessible-role: list;
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(e) => {
+            let into = I18n.rtl ? Key.LeftArrow : Key.RightArrow;
+            let out = I18n.rtl ? Key.RightArrow : Key.LeftArrow;
+            if (e.modifiers.control && active >= 0 && entries[active].stays && (e.text == Key.DownArrow || e.text == Key.UpArrow)) {
+                let to = active + (e.text == Key.DownArrow ? 1 : -1);
+                if (to >= 0 && to < entries.length && entries[to].stays) { root.nudge(active, to - active); active = to; }
+                return accept;
+            }
+            if (e.text == Key.DownArrow) { active = MenuNav.step(entries, active, 1); return accept; }
+            if (e.text == Key.UpArrow) { active = MenuNav.step(entries, active, -1); return accept; }
+            if (e.text == Key.Home) { active = MenuNav.step(entries, -1, 0); return accept; }
+            if (e.text == Key.End) { active = MenuNav.step(entries, -1, 2); return accept; }
+            if (e.text == Key.Return || e.text == " ") { if (active >= 0) { run(active, true); } return accept; }
+            if (e.text == Key.Escape) { root.close(true); return accept; }
+            if (e.text == into && active >= 0 && entries[active].submenu) { run(active, true); return accept; }
+            // round 98 (M11): `into` is already the arrow towards the next menu in this direction of writing
+            if (e.text == into && !is-sub) { root.sideways(1); return accept; }
+            if (e.text == out && is-sub) { root.close(false); return accept; }
+            if (e.text == out && !is-sub) { root.sideways(-1); return accept; }
+            if (!e.modifiers.control && !e.modifiers.alt && !e.modifiers.meta) {
+                let i = MenuNav.find(entries, active, e.text);
+                if (i >= 0) { active = i; return accept; }
+            }
+            return reject;
+        }
+    }
+    TouchArea {
+        changed has-hover => { if (self.has-hover) { root.pointer-in(); } }
+        scroll-event(e) => {
+            if (!scrolls) { return reject; }
+            scroll = max(0px, min(content-h - root.height, scroll - e.delta-y));
+            return accept;
+        }
+      Rectangle {
+        // the scrollbar at the end of the box: the left under dir=rtl
+        x: I18n.rtl && scrolls ? 12px : 0;
+        width: root.width - (scrolls ? 12px : 0);
+        height: root.height;
+        clip: true;
+        lay := VerticalLayout {
+            y: -root.scroll;
+            height: self.preferred-height;
+            padding: 3px;
+            for e[i] in entries: VerticalLayout {
+                if e.separator: Rectangle {
+                    height: 7px;
+                    accessible-role: none;
+                    Rectangle { x: Theme.s2; width: parent.width - 2 * Theme.s2; height: 1px; background: Theme.border; }
+                }
+                if !e.separator: Rectangle {
+                    height: Theme.menu-item-h;
+                    border-radius: Theme.r1;
+                    background: i == root.active && e.enabled ? Theme.selected : transparent;
+                    border-width: i == root.active && e.enabled ? 2px : 0;
+                    border-color: Theme.focus;
+                    accessible-role: list-item;
+                    accessible-label: e.text;
+                    accessible-description: e.shortcut;
+                    accessible-enabled: e.enabled;
+                    accessible-checkable: e.checkable;
+                    accessible-checked: e.checked;
+                    accessible-expandable: e.submenu;
+                    accessible-expanded: e.submenu && root.open-sub == i;
+                    accessible-action-default => { root.run(i, false); }
+                    accessible-action-expand => { root.run(i, true); }
+                    TouchArea {
+                        clicked => { root.run(i, false); }
+                        changed has-hover => {
+                            if (self.has-hover && e.enabled) {
+                                root.active = i;
+                                root.hovered(i);
+                            }
+                        }
+                    }
+                    HRow {
+                        pad-start: Theme.s2;
+                        pad-end: Theme.s2;
+                        spacing: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            width: 16px;
+                            if e.checkable && e.checked: Icon { source: @image-url("icons/check.svg"); size: 16px; tint: Theme.text-2; }
+                            if !e.checked && e.icon == 1: Icon { source: @image-url("icons/key-round.svg"); size: 16px; tint: Theme.text-2; }
+                            if !e.checked && e.icon == 2: Icon { source: @image-url("icons/check-circle-2.svg"); size: 16px; tint: Theme.ok; }
+                            if !e.checked && e.icon == 3: Icon { source: @image-url("icons/alert-triangle.svg"); size: 16px; tint: Theme.text-2; }
+                        }
+                        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0;
+                            text: e.text;
+                            vertical-alignment: center;
+                            color: !e.enabled ? Theme.text-disabled : e.danger ? Theme.error : Theme.text;
+                            font-size: Theme.fs;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        if !e.submenu && e.shortcut != "": Text { accessible-role: none; layout-order: I18n.rtl ? -3000 : 0;
+                            text: e.shortcut;
+                            vertical-alignment: center;
+                            color: Theme.text-3;
+                            font-size: Theme.fs-xs;
+                            min-width: self.preferred-width + Theme.s4;
+                            horizontal-alignment: I18n.align-end;
+                        }
+                        if e.submenu: VerticalLayout { layout-order: I18n.rtl ? -4000 : 0;
+                            alignment: center;
+                            // .menu-arrow, scaleX(-1) in RTL: Lucide's chevron-left (the software renderer does not rotate images)
+                            Icon { source: I18n.rtl ? @image-url("icons/chevron-left.svg") : @image-url("icons/chevron-right.svg"); size: 16px; tint: Theme.text-2; }
+                        }
+                    }
+                }
+            }
+        }
+      }
+    }
+    if scrolls: WebScrollBar {
+        x: I18n.rtl ? 0 : parent.width - 12px;
+        height: parent.height;
+        view-h: root.height;
+        content-h: root.content-h;
+        scroll <=> root.scroll;
+    }
+}
+
+// A thin overlay scrollbar for the lists, as WebView2's Fluent ones.
+export component VSep inherits Rectangle {
+    width: 1px;
+    background: Theme.border-strong;
+}
+
+// One end of a keyboard trap (ui/focusTrap.ts; round 98, M2): the first and the last thing in a layer drawn over
+// a window. Tab walks the whole window in Slint, so from a dialog's last button it went on into the window behind
+// the dialog. An end takes the keyboard only in passing: `reached` sends it on (to the other end, or one step
+// further), so the walk stays in the layer.
+export component TrapEdge inherits FocusScope {
+    callback reached();
+    x: 0;
+    y: 0;
+    width: 1px;
+    height: 1px;
+    focus-on-click: false;
+    changed has-focus => { if (self.has-focus) { root.reached(); } }
+}

@@ -1,0 +1,34 @@
+[package]
+name = "voltget-scan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Post-download malware scanning for VoltGet: a scanner-neutral interface, normalized verdicts, and the Microsoft Defender adapter."
+
+[dependencies]
+# Confined process execution: no shell, a cleared environment, a job object
+# that ends the whole tree. The same runner the archive and media helpers use.
+voltget-helpers = { path = "../voltget-helpers" }
+serde = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["process", "time"] }
+
+[target.'cfg(windows)'.dependencies]
+# Where Defender records itself, whether its service runs, and its own
+# detection log. All read-only.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_EventLog",
+] }
+
+[features]
+# A scripted stand-in scanner, for tests and for QA of states a real scanner
+# will not produce on demand. Never built into the app's release.
+test-support = []
+
+[dev-dependencies]
+voltget-scan = { path = ".", features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

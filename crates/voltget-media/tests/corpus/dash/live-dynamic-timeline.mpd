@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: live (dynamic) MPD, SegmentTimeline addressing, a two-minute
+     DVR window, refreshed every two seconds. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" profiles="urn:mpeg:dash:profile:isoff-live:2011" availabilityStartTime="2026-10-03T12:00:00Z" publishTime="2026-10-03T12:10:00Z" minimumUpdatePeriod="PT2S" timeShiftBufferDepth="PT2M" suggestedPresentationDelay="PT6S" minBufferTime="PT2S">
+  <Period id="live" start="PT0S">
+    <AdaptationSet contentType="video" mimeType="video/mp4">
+      <SegmentTemplate timescale="1000" initialization="v/init.mp4" media="v/$Time$.m4s">
+        <SegmentTimeline><S t="480000" d="2000" r="59"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="v" bandwidth="2000000" width="1280" height="720" codecs="avc1.4d401f"/>
+    </AdaptationSet>
+    <AdaptationSet contentType="audio" mimeType="audio/mp4" lang="en">
+      <SegmentTemplate timescale="1000" initialization="a/init.mp4" media="a/$Time$.m4s">
+        <SegmentTimeline><S t="480000" d="2000" r="59"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="a" bandwidth="128000" codecs="mp4a.40.2"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<title>VoltGet</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<main class="popup" aria-live="polite">
+  <header class="head">
+    <img class="mark" src="icons/voltget-app-icon.svg" alt="" width="18" height="18">
+    <span class="name">VoltGet</span>
+    <span class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">Checking…</span></span>
+  </header>
+
+  <!-- One of these panels is shown at a time. -->
+  <section class="panel" id="panelHost" hidden>
+    <h2>VoltGet isn't set up for this browser</h2>
+    <p class="muted">Install VoltGet on this computer, then open it once so it can connect to your browser.</p>
+  </section>
+
+  <section class="panel" id="panelPair" hidden>
+    <h2>Connect this browser</h2>
+    <p class="muted" id="pairText">Link this browser profile to VoltGet so downloads and media can be sent to it.</p>
+    <div class="code" id="pairCode" hidden></div>
+    <p class="muted small" id="pairHint" hidden>Approve the request in VoltGet. Check that it shows the same code.</p>
+    <button class="btn btn-primary btn-block" id="pairBtn" type="button">Connect to VoltGet</button>
+  </section>
+
+  <section class="panel" id="panelMain" hidden>
+    <div class="section-head">
+      <span class="kicker">This page</span>
+      <button class="btn btn-ghost btn-sm" id="refresh" type="button" title="Scan the page again">Rescan</button>
+    </div>
+    <section class="group" id="mediaGroup" aria-labelledby="mediaHead" hidden>
+      <h3 class="group-head" id="mediaHead">Media detected <span class="count" id="mediaCount">0</span></h3>
+      <ul class="list" id="mediaList" aria-labelledby="mediaHead"></ul>
+    </section>
+    <section class="group" id="fileGroup" aria-labelledby="fileHead" hidden>
+      <h3 class="group-head" id="fileHead">Files detected <span class="count" id="fileCount">0</span></h3>
+      <ul class="list" id="fileList" aria-labelledby="fileHead"></ul>
+    </section>
+    <p class="empty muted" id="empty" hidden>No downloadable media found on this page yet. Play a video to detect its stream.</p>
+    <button class="btn btn-secondary btn-block" id="all" type="button" disabled hidden><span id="allText">Send all to VoltGet</span></button>
+
+    <div class="rows">
+      <label class="row-toggle">
+        <span><span class="label">Capture downloads on <span id="host" class="host"></span></span></span>
+        <input type="checkbox" id="siteToggle" role="switch"><span class="track" aria-hidden="true"></span>
+      </label>
+      <label class="row-toggle">
+        <span class="label">Capture all browser downloads</span>
+        <input type="checkbox" id="captureToggle" role="switch"><span class="track" aria-hidden="true"></span>
+      </label>
+      <label class="row-toggle">
+        <span><span class="label">Also in private windows</span><span class="hint" id="privateHint">VoltGet lists these like any download. Private cookies are used once, never saved.</span></span>
+        <input type="checkbox" id="privateToggle" role="switch" aria-describedby="privateHint"><span class="track" aria-hidden="true"></span>
+      </label>
+      <label class="row-toggle">
+        <span class="label">Show the download button on videos</span>
+        <input type="checkbox" id="grabberToggle" role="switch"><span class="track" aria-hidden="true"></span>
+      </label>
+      <label class="row-toggle">
+        <span><span class="label">Alt+click shortcuts</span><span class="hint" id="clicksHint">Alt+click a link: VoltGet downloads it. Alt+Shift+click: the browser does.</span></span>
+        <input type="checkbox" id="clicksToggle" role="switch" aria-describedby="clicksHint"><span class="track" aria-hidden="true"></span>
+      </label>
+    </div>
+    <div class="section-head">
+      <span class="muted small" id="snoozeText"></span>
+      <button class="btn btn-ghost btn-sm" id="snooze" type="button"></button>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="more" type="button">More settings…</button>
+    <p class="notice" id="notice" hidden></p>
+  </section>
+
+  <section class="panel" id="panelPermission" hidden>
+    <h2>Allow access to websites</h2>
+    <p class="muted">VoltGet needs access to the sites you visit to detect media and to send the cookies a download needs.</p>
+    <button class="btn btn-primary btn-block" id="grantBtn" type="button">Allow access</button>
+  </section>
+
+  <footer class="foot">
+    <button class="btn btn-ghost btn-sm" id="unpair" type="button" hidden>Disconnect</button>
+    <span class="muted small" id="version"></span>
+  </footer>
+</main>
+<script src="lib/compat.js"></script>
+<script src="lib/sources.js"></script>
+<script src="lib/panel.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Add Torrent (windows/TorrentWindow.tsx): what is in a torrent and which of it to take, or a magnet link as it
+// is; then where it goes (Save to, Category, Queue) and Download Later / Download Now. 680 x 524 under the title bar
+// (windows.rs `Torrent`), resizable. .tool-body: 14 px around, its blocks 12 px apart.
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, Select, HRow, VCol, Txt, WTxt, WebScrollBar } from "widgets.slint";
+import { ButtonBar } from "add.slint";
+
+// a row of the file tree: depth (18 px each), a folder (with its twisty, open or not), the box (1 all chosen, 2
+// some, 0 none), the size of what it holds
+export struct TorRow { name: string, size: string, depth: int, folder: bool, open: bool, mark: int }
+
+// .lt-row in .list-table.files: 32 px, a line above it but the first; its start 18 px a level in, its end 12 px;
+// label.tor-file (the box, 8 px, the twisty's 18 px, 8 px, the name) | 12 px | the size (8rem, at its end) | 12 px |
+// 3.5rem (a chosen file's priority in Properties; empty here)
+component TorRowView inherits Rectangle {
+    in property <TorRow> r;
+    in property <bool> first;
+    callback toggled();
+    callback twisty();
+    height: 32px;
+    if !first: Rectangle { y: 0; height: 1px; background: Theme.border; }
+    HRow {
+        // the list's scrollbar stays on the right in every language: right to left, the rows start clear of it
+        pad-start: r.depth * 18px + (I18n.rtl ? 12px : 0px);
+        pad-end: Theme.s3;
+        spacing: Theme.s3;
+        // the label: a click anywhere on it ticks the box
+        Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+            horizontal-stretch: 1;
+            TouchArea { clicked => { root.toggled(); } }
+            HRow {
+                spacing: Theme.s2;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    fs := FocusScope {
+                        width: 15px;
+                        height: 15px;
+                        accessible-role: checkbox;
+                        accessible-label: r.name;
+                        accessible-checkable: true;
+                        accessible-checked: r.mark == 1;
+                        accessible-action-default => { root.toggled(); }
+                        key-pressed(e) => {
+                            if (e.text == " ") { root.toggled(); return accept; }
+                            return reject;
+                        }
+                        // the box takes its own click (a focus scope keeps it from the label's area below)
+                        TouchArea { clicked => { fs.focus(); root.toggled(); } }
+                        Rectangle {
+                            border-radius: 3px;
+                            border-width: r.mark == 0 ? 1px : 0;
+                            border-color: Theme.text-2;
+                            background: r.mark == 0 ? Theme.input : Theme.accent;
+                            if r.mark == 1: Icon { source: @image-url("icons/check.svg"); size: 12px; tint: Theme.on-accent; }
+                            if r.mark == 2: Rectangle { width: 9px; height: 2px; border-radius: 1px; background: Theme.on-accent; }
+                        }
+                        if fs.has-focus: Rectangle { x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: 5px; border-width: 2px; border-color: Theme.focus; }
+                    }
+                }
+                // .tor-twisty: a folder's button (open: chevron down; closed: the chevron towards the reading end)
+                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                    alignment: center;
+                    Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        if r.folder: tw := TouchArea {
+                            accessible-role: button;
+                            accessible-label: r.open ? I18n.t("torrent.collapse") : I18n.t("torrent.expand");
+                            accessible-expandable: true;
+                            accessible-expanded: r.open;
+                            accessible-action-default => { root.twisty(); }
+                            clicked => { root.twisty(); }
+                            Icon {
+                                source: r.open ? @image-url("icons/chevron-down.svg") : I18n.rtl ? @image-url("icons/chevron-left.svg") : @image-url("icons/chevron-right.svg");
+                                size: 16px;
+                                tint: tw.has-hover ? Theme.text : Theme.text-2;
+                            }
+                        }
+                    }
+                }
+                Txt { layout-order: I18n.rtl ? -3000 : 0; text: r.name; vertical-alignment: center; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+            }
+        }
+        Txt { layout-order: I18n.rtl ? -2000 : 0; width: 128px; text: r.size; vertical-alignment: center; horizontal-alignment: I18n.align-end; color: Theme.text-2; }
+        Rectangle { layout-order: I18n.rtl ? -3000 : 0; width: 56px; }
+    }
+}
+
+// .field: its label (a column `label-w` wide, on the control's text line) beside the control. The width comes from
+// the window: a layout's own width cannot size what is inside it
+component FieldRow inherits HRow {
+    in property <string> label;
+    in property <length> label-w: 120px;
+    spacing: Theme.s3;
+    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+        width: root.label-w;
+        padding-top: (Theme.control-h - Theme.fs * Theme.lh) / 2;
+        alignment: start;
+        Txt { text: root.label; color: Theme.text-2; height: Theme.fs * Theme.lh; vertical-alignment: center; overflow: elide; }
+    }
+    @children
+}
+
+export component TorrentWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.torrent"));
+    icon: @image-url("icon-64.png");
+    preferred-width: 680px;
+    preferred-height: 558px;
+    min-width: 560px;
+    min-height: 454px;
+    no-frame: true;
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in property <int> mode;              // 0 nothing yet, 1 reading a file, 2 a file's contents, 3 a magnet link
+    in property <string> name;
+    in property <string> chosen-text;
+    in property <[TorRow]> rows;
+    in property <string> magnet;
+    in-out property <string> pasted;
+    in-out property <string> save-to;
+    in property <string> save-to-placeholder;
+    in property <[string]> categories;
+    in-out property <int> category;
+    in property <[string]> queues;
+    in-out property <int> queue: -1;
+    in property <string> waiting;        // "1 more torrent waiting"
+    in property <string> error;
+    in property <string> error-detail;
+    in property <bool> ready;
+    in property <bool> busy;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback pick();
+    callback use-magnet(string);
+    callback select-all();
+    callback select-none();
+    callback invert();
+    callback toggle(int);
+    callback twisty(int);
+    callback browse();
+    // round 98 (A5): the window itself takes the keyboard when it opens, so Escape and Tab work at once
+    public function focus-window() { wfs.focus(); }
+    // round 98 (A1), for the tests
+    out property <length> body-need: body.min-height;
+    out property <length> body-room: bodybox.height;
+    out property <bool> body-scrolls: bodybox.scrolls;
+    out property <length> buttons-end: bar.y + bar.height;
+    callback submit(bool);
+
+    // a magnet link typed or pasted here (torrent.rs `is_magnet`)
+    in property <bool> pasted-ok;
+    callback pasted-edited(string);
+
+    // .field: minmax(120px, 30%) of the body; .field-pair .field: minmax(80px, 40%) of its half
+    // set when the width changes, not bound to it: the window's own size hints come from what they size
+    property <length> label-w: 195.6px;
+    property <length> pair-label-w: 128px;
+    function fit-labels() {
+        let body = root.width - 2 * Theme.page-pad;
+        root.label-w = max(120px, body * 0.3);
+        root.pair-label-w = max(80px, (body - Theme.s3) / 2 * 0.4);
+    }
+    changed width => { root.fit-labels(); }
+    init => { root.fit-labels(); }
+
+    // round 98 (A5): Escape is Cancel, as in every other window
+    wfs := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-request(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title; fill: Theme.bg;
+                maximized: root.is-max; inactive: root.inactive; max-hot: root.max-hot; max-down: root.max-down;
+                minimize => { root.minimize(); } toggle-maximize => { root.toggle-maximize(); } close => { root.close-request(); }
+            }
+            // round 98 (A1): the body takes what the title bar and the buttons leave and is cut there, so nothing in
+            // it can push the buttons out of the window
+            bodybox := Rectangle {
+                vertical-stretch: 1;
+                min-height: 0;
+                clip: true;
+                // round 98 (A1): too short for all of it (the least window with a refusal showing), the body scrolls
+                // instead of being cut. Whether it does is kept, not bound: its height depends on its width.
+                property <length> range: max(0px, body.min-height - self.height);
+                property <length> scroll;
+                property <bool> scrolls;
+                changed range => {
+                    if (self.scroll > self.range) { self.scroll = self.range; }
+                    if (!self.scrolls && self.range > 0) { self.scrolls = true; }
+                    else if (self.scrolls && self.range <= 0) { self.scrolls = false; }
+                }
+                TouchArea {
+                    scroll-event(e) => {
+                        if (bodybox.range <= 0) { return reject; }
+                        bodybox.scroll = clamp(bodybox.scroll - e.delta-y * 100 / 60, 0, bodybox.range);
+                        return accept;
+                    }
+                }
+                body := VCol {
+                    x: I18n.rtl && bodybox.scrolls ? 12px : 0;
+                    y: -bodybox.scroll;
+                    width: parent.width - (bodybox.scrolls ? 12px : 0);
+                    height: max(parent.height, self.min-height);
+                    pad-start: Theme.page-pad;
+                    pad-end: Theme.page-pad;
+                    padding-top: Theme.page-pad;
+                    padding-bottom: Theme.page-pad;
+                    spacing: Theme.s3;
+                    alignment: start;
+                    // a magnet link: .notice (8 px 12 px on --selected, the magnet, 8 px, 12 px text)
+                    if root.mode == 3: Rectangle {
+                        border-radius: Theme.r1;
+                        background: Theme.selected;
+                        HRow {
+                            padding-top: Theme.s2;
+                            padding-bottom: Theme.s2;
+                            pad-start: Theme.s3;
+                            pad-end: Theme.s3;
+                            spacing: Theme.s2;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/magnet.svg"); size: 16px; tint: Theme.text; } }
+                            WTxt { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("torrent.magnetNote"); font-size: Theme.fs-sm; color: Theme.text; horizontal-stretch: 1; }
+                        }
+                    }
+                    // a file: .tor-head (the name, 600; what is chosen, muted; 8 px under it), the three buttons, the files
+                    if root.mode == 2: VerticalLayout {
+                        padding-bottom: Theme.s2;
+                        HRow {
+                            height: Theme.fs * Theme.lh;
+                            spacing: Theme.s3;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.name; font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                            Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.chosen-text; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 0; }
+                        }
+                    }
+                    if root.mode == 2: HRow {
+                        spacing: Theme.s2;
+                        align: start;
+                        accessible-role: AccessibleRole.groupbox;
+                        accessible-label: I18n.t("torrent.files");
+                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("batch.selectAll"); small: true; clicked => { root.select-all(); } }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("batch.selectNone"); small: true; clicked => { root.select-none(); } }
+                        Btn { layout-order: I18n.rtl ? -3000 : 0; text: I18n.t("torrent.invert"); small: true; clicked => { root.invert(); } }
+                    }
+                    // .list-table.files: a 1 px border, at most 260 px; only the rows in view are made
+                    if root.mode == 2: Rectangle {
+                        // round 98 (A1): as tall as its rows up to 260 px, less in a short window (it scrolls)
+                        min-height: min(66px, root.rows.length * 32px + 2px);
+                        preferred-height: min(260px, root.rows.length * 32px + 2px);
+                        max-height: min(260px, root.rows.length * 32px + 2px);
+                        border-radius: Theme.r1;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.surface;
+                        clip: true;
+                        accessible-role: AccessibleRole.table;
+                        accessible-label: I18n.t("torrent.files");
+                        ListView {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            height: parent.height - 2px;
+                            for r[i] in root.rows: TorRowView {
+                                r: r;
+                                first: i == 0;
+                                toggled => { root.toggle(i); }
+                                twisty => { root.twisty(i); }
+                            }
+                        }
+                    }
+                    // reading a file: .tor-empty (24 px above and below, centred) with the spinner and its words
+                    if root.mode == 1: HRow {
+                        padding-top: 24px;
+                        padding-bottom: 24px;
+                        align: center;
+                        spacing: 4px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/loader-2.svg"); size: 16px; tint: Theme.text-2; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("torrent.reading"); color: Theme.text-2; vertical-alignment: center; }
+                    }
+                    // nothing yet: .tor-empty: what to do, Choose a .torrent File…, or a magnet link pasted here
+                    if root.mode == 0: VerticalLayout {
+                        padding-top: 24px;
+                        padding-bottom: 24px;
+                        spacing: Theme.s3;
+                        alignment: center;
+                        VerticalLayout {
+                            padding-top: Theme.fs;
+                            padding-bottom: Theme.fs;
+                            Txt { text: I18n.t("torrent.pickPrompt"); color: Theme.text-2; horizontal-alignment: center; wrap: word-wrap; }
+                        }
+                        HorizontalLayout { alignment: center; Btn { text: I18n.t("torrent.pick"); clicked => { root.pick(); } } }
+                        HRow {
+                            align: center;
+                            spacing: Theme.s3;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                                padding-top: (Theme.control-h - Theme.fs * Theme.lh) / 2;
+                                alignment: start;
+                                Txt { text: I18n.t("torrent.pasteMagnet"); color: Theme.text-2; height: Theme.fs * Theme.lh; vertical-alignment: center; }
+                            }
+                            HRow { layout-order: I18n.rtl ? -2000 : 0;
+                                spacing: Theme.s2;
+                                Field {
+                                    layout-order: I18n.rtl ? -1000 : 0;
+                                    width: 186px;
+                                    ltr: true;
+                                    label: I18n.t("torrent.pasteMagnet");
+                                    placeholder: "magnet:?xt=urn:btih:";
+                                    text <=> root.pasted;
+                                    edited(v) => { root.pasted-edited(v); }
+                                    accepted(v) => { if (root.pasted-ok) { root.use-magnet(v); } }
+                                }
+                                Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("torrent.useMagnet"); has-icon: true; icon: @image-url("icons/magnet.svg"); icon-size: 16px; enabled: root.pasted-ok; clicked => { root.use-magnet(root.pasted); } }
+                            }
+                        }
+                    }
+                    // the link, as it is
+                    if root.mode == 3: FieldRow {
+                        label: I18n.t("torrent.link");
+                        label-w: root.label-w;
+                        // a long link is cut at the box's edge, as an <input> cuts it
+                        Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            // its own size hints: the link's length must not squeeze the label
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            height: Theme.control-h;
+                            clip: true;
+                            Field { width: parent.width; ltr: true; read-only: true; text: root.magnet; label: I18n.t("torrent.link"); }
+                        }
+                    }
+                    // Save to: the folder (left to right) and Browse…
+                    FieldRow {
+                        label: I18n.t("add.saveTo");
+                        label-w: root.label-w;
+                        HRow { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            spacing: Theme.s2;
+                            Field { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; ltr: true; text <=> root.save-to; placeholder: root.save-to-placeholder; label: I18n.t("add.saveTo"); }
+                            Btn { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 0; has-icon: true; icon: @image-url("icons/folder-open.svg"); icon-size: 16px; text: I18n.t("common.browse"); clicked => { root.browse(); } }
+                        }
+                    }
+                    // .field-pair: Category and Queue side by side, each its label in 40 % (at least 80 px)
+                    HRow {
+                        spacing: Theme.s3;
+                        FieldRow { layout-order: I18n.rtl ? -1000 : 0;
+                            horizontal-stretch: 1;
+                            label: I18n.t("add.category");
+                            label-w: root.pair-label-w;
+                            Select { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; options: root.categories; current <=> root.category; label: I18n.t("add.category"); }
+                        }
+                        FieldRow { layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            label: I18n.t("add.queue");
+                            label-w: root.pair-label-w;
+                            Select { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; options: root.queues; current <=> root.queue; label: I18n.t("add.queue"); }
+                        }
+                    }
+                    if root.waiting != "": Txt { text: root.waiting; font-size: Theme.fs-sm; color: Theme.text-2; }
+                    // .notice.error: the refusal, the Core's words as its tooltip
+                    if root.error != "": Rectangle {
+                        border-radius: Theme.r1;
+                        background: Theme.error.transparentize(0.86);
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: root.error;
+                        accessible-description: root.error-detail;
+                        HRow {
+                            padding-top: Theme.s2;
+                            padding-bottom: Theme.s2;
+                            pad-start: Theme.s3;
+                            pad-end: Theme.s3;
+                            spacing: Theme.s2;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/alert-triangle.svg"); size: 16px; tint: Theme.error; } }
+                            WTxt { layout-order: I18n.rtl ? -2000 : 0; text: root.error; font-size: Theme.fs-sm; color: Theme.error; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                if bodybox.scrolls: WebScrollBar {
+                    x: I18n.rtl ? 0 : parent.width - 12px;
+                    height: parent.height;
+                    view-h: parent.height;
+                    content-h: body.min-height;
+                    scroll <=> bodybox.scroll;
+                }
+            }
+            bar := ButtonBar {
+                Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("common.cancel"); clicked => { root.close-request(); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+                Btn { layout-order: I18n.rtl ? -3000 : 0; text: I18n.t("add.later"); enabled: root.ready && !root.busy; clicked => { root.submit(false); } }
+                Btn { layout-order: I18n.rtl ? -4000 : 0; text: I18n.t("add.now"); kind: 1; enabled: root.ready && !root.busy; clicked => { root.submit(true); } }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

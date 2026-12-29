@@ -1,0 +1,12 @@
+# Build-time helper, not part of VoltGet.exe: converts the fontsource Inter
+# Variable WOFF2 subsets (the WebView2 renderer's font) to TrueType.
+[workspace]
+
+[package]
+name = "woff2ttf"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+brotli-decompressor = "5"

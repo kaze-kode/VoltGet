@@ -1,0 +1,8 @@
+#EXTM3U
+# Corpus: FairPlay DRM (sample-level encryption, skd key URI). Refused.
+#EXT-X-VERSION:5
+#EXT-X-TARGETDURATION:6
+#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://key.example.test/asset-1",KEYFORMAT="com.apple.streamingkeydelivery",KEYFORMATVERSIONS="1"
+#EXTINF:6.0,
+s0.ts
+#EXT-X-ENDLIST

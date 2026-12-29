@@ -1,0 +1,8 @@
+#EXTM3U
+# Corpus: SAMPLE-AES with no key system named. Refused: sample-level
+# encryption is not decrypted.
+#EXT-X-TARGETDURATION:6
+#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://keys.example.test/k.bin"
+#EXTINF:6.0,
+s0.ts
+#EXT-X-ENDLIST

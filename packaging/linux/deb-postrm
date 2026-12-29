@@ -1,0 +1,11 @@
+#!/bin/sh
+# VoltGet .deb: refresh the desktop's caches after removal. User data (~/.local/share/com.voltget.desktop),
+# downloads, browser registrations and the autostart entry belong to each user and are never touched here:
+# README-LINUX.txt says how a user removes them.
+set -e
+case "$1" in
+  remove|purge|upgrade|disappear|abort-install|abort-upgrade)
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true ;;
+esac
+exit 0

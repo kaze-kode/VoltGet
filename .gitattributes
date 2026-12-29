@@ -1,0 +1,10 @@
+# Shell scripts run under bash, which a CR breaks.
+*.sh text eol=lf
+
+# The libtorrent overlay port: patches and port files kept byte-exact (their hashes are documented).
+native/ports/** -text
+
+# Linux packaging: a desktop entry and scripts read on Linux, where a CR is part of the line.
+packaging/linux/** text eol=lf
+# ... except the one file cmd.exe reads.
+packaging/linux/build/pkg-config.bat text eol=crlf

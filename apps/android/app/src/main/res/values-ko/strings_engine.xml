@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">토렌트는 이 프록시를 사용하지 않습니다: SOCKS5 프록시만 토렌트를 전달할 수 있으므로 토렌트 트래픽은 직접 연결됩니다.</string>
+    <string name="proxy_torrents_through">토렌트도 이 프록시를 사용합니다: 피어 연결과 HTTP(S) 트래커. DHT, 로컬 검색, UDP 트래커는 꺼지며 VoltGet은 들어오는 피어를 받지 않습니다.</string>
+    <string name="error_network">네트워크 오류로 다운로드가 중단되었습니다.</string>
+    <string name="error_rejected">서버에서 요청을 거부했습니다.</string>
+    <string name="error_auth_required">서버에 로그인해야 하거나 로그인이 만료되었습니다.</string>
+    <string name="error_resource_changed">다운로드하는 동안 서버의 파일이 변경되었습니다.</string>
+    <string name="error_storage">파일을 저장할 수 없습니다 — 사용 가능한 공간과 폴더 권한을 확인하세요.</string>
+    <string name="error_integrity">파일 무결성 검사에 실패했습니다.</string>
+    <string name="error_no_interface">사용할 수 있는 네트워크 연결이 없습니다.</string>
+    <string name="error_invalid_request">링크가 올바르지 않습니다.</string>
+    <string name="error_unsupported">이 유형의 다운로드는 지원되지 않습니다.</string>
+    <string name="error_internal">예기치 않은 오류가 발생했습니다.</string>
+    <string name="media_live">라이브</string>
+    <string name="error_http_forbidden">서버가 이 파일에 대한 접근을 거부했습니다.</string>
+    <string name="error_http_not_found">서버에 이 파일이 없습니다. 링크가 오래되었을 수 있습니다.</string>
+    <string name="error_http_gone">파일이 서버에서 삭제되었습니다.</string>
+    <string name="error_http_server_error">서버에 문제가 있었습니다. VoltGet이 다시 시도합니다.</string>
+    <string name="error_http_throttled">서버가 VoltGet이 허용하는 것보다 오래 기다리라고 요청했습니다. 나중에 다시 시도하세요.</string>
+    <string name="error_dns_failed">서버 이름을 찾을 수 없습니다. 주소와 연결을 확인하세요.</string>
+    <string name="error_tls_failed">서버와 보안 연결을 만들 수 없습니다.</string>
+    <string name="error_proxy_auth_rejected">프록시가 사용자 이름 또는 비밀번호를 받아들이지 않았습니다.</string>
+    <string name="error_proxy_failed">프록시에 연결할 수 없거나 연결이 거부되었습니다.</string>
+    <string name="error_insecure_redirect">서버가 이 다운로드를 HTTPS에서 암호화되지 않은 HTTP로 바꾸려 해서 VoltGet이 중지했습니다.</string>
+    <string name="error_torrent_invalid">이 마그넷 링크나 토렌트 파일이 올바르지 않습니다.</string>
+    <string name="error_torrent_unsafe_path">토렌트가 자기 폴더 밖의 파일을 지정해 VoltGet이 중지했습니다.</string>
+    <string name="error_torrent_no_peers">이 토렌트의 정보를 보낸 피어가 없습니다.</string>
+    <string name="error_torrent_engine_failed">토렌트 엔진이 이 토렌트를 계속할 수 없습니다.</string>
+    <string name="error_torrent_already_added">이 토렌트는 이미 목록에 있습니다.</string>
+    <string name="error_media_drm_protected">이 스트림은 보호되어 있어(DRM) 라이선스가 있는 플레이어만 재생할 수 있습니다. VoltGet은 이 보호를 우회하지 않습니다.</string>
+    <string name="error_media_manifest_invalid">스트림의 재생 목록이나 매니페스트를 사용할 수 없습니다.</string>
+    <string name="error_media_not_a_stream">이 주소는 HLS 재생 목록이나 DASH 매니페스트가 아닙니다.</string>
+    <string name="error_media_choice_gone">선택한 화질이 더 이상 제공되지 않습니다. 대신 다른 것을 다운로드하지 않았습니다. 다시 선택하세요.</string>
+    <string name="error_source_sign_in_required">이 다운로드는 로그인이 필요합니다. 브라우저에서 사이트에 로그인한 뒤 그곳에서 다운로드를 시작하세요.</string>
+    <string name="error_source_needs_browser">링크가 브라우저로만 통과할 수 있는 페이지를 열었습니다. 페이지 자체의 스크립트, 사람인지 확인, 양식 또는 새 링크가 필요합니다. 브라우저에서 해당 페이지로 다운로드를 시작하면 VoltGet이 이어받습니다.</string>
+    <string name="wait_queue_full">대기열에 빈 자리가 나기를 기다리는 중</string>
+    <string name="wait_queue_stopped">대기열이 시작되기를 기다리는 중</string>
+    <string name="wait_offline">네트워크 연결을 기다리는 중</string>
+    <string name="wait_global_limit">대기 중: VoltGet이 이미 허용된 최대 동시 다운로드를 실행하고 있습니다</string>
+    <string name="wait_quota">데이터 할당량을 다 썼습니다</string>
+    <string name="wait_excluded_route">대기 중: 시스템이 이 토렌트를 제외한 네트워크 어댑터로 보내게 됩니다</string>
+    <string name="wait_user">결정 필요</string>
+    <string name="wait_retrying">재시도 대기 중</string>
+    <string name="wait_credentials">로그인 대기</string>
+    <string name="wait_scheduled">기다리는 중</string>
+</resources>

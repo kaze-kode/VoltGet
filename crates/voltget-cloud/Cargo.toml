@@ -1,0 +1,37 @@
+[package]
+name = "voltget-cloud"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Cloud Export for VoltGet: uploading a finished download to Google Drive, OneDrive, Dropbox, S3-compatible storage, Telegram, Nextcloud, MediaFire, Box, any WebDAV server and pCloud, through the transport the Core supplies."
+
+[dependencies]
+bytes = { workspace = true }
+hex = { workspace = true }
+http = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+urlencoding = { workspace = true }
+# AWS Signature Version 4. The same release the lockfile already carries.
+hmac = "0.12"
+base64 = "0.22"
+# WebDAV answers (Nextcloud, generic WebDAV). The release the lockfile
+# already carries; it expands no entities, and a DOCTYPE is refused.
+quick-xml = "0.37"
+# MediaFire's call signatures are MD5 (its API's choice, not a security
+# property here). The release the lockfile already carries.
+md-5 = "0.10"
+
+[features]
+# In-memory fake providers for tests; never built into the app.
+test-support = []
+
+[dev-dependencies]
+voltget-cloud = { path = ".", features = ["test-support"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

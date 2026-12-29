@@ -1,0 +1,23 @@
+[package]
+name = "voltget-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Pure parsing and download planning for HLS and DASH streams. No networking, file I/O or processes."
+
+# Every input here is hostile: manifests come from arbitrary web pages. This
+# crate only parses and plans; fetching and writing belong to other layers.
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+url = "2.5"
+# 0.37 is the newest line whose rust-version fits the workspace (1.82).
+# quick-xml never expands DTD entities; we additionally refuse DOCTYPE.
+quick-xml = "0.37"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }

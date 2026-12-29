@@ -1,0 +1,19 @@
+{
+  "$comment": "VoltGet's native dependencies: libtorrent (the torrent engine) and what it needs. Pinned: see vcpkg-configuration.json and docs/TORRENT.md, Building.",
+  "name": "voltget-native",
+  "version": "1.0.0",
+  "builtin-baseline": "c72a20fe8c964763f33e833e6d9f6cc058fc5936",
+  "dependencies": [
+    {
+      "name": "libtorrent",
+      "default-features": false
+    }
+  ],
+  "overrides": [
+    { "name": "libtorrent", "version": "2.1.2" },
+    { "name": "openssl", "version": "3.6.5" },
+    { "name": "boost-asio", "version": "1.92.0" },
+    { "name": "boost-system", "version": "1.92.0" },
+    { "name": "boost-headers", "version": "1.92.0" }
+  ]
+}

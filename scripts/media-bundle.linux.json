@@ -1,0 +1,43 @@
+{
+  "comment": "The media helpers installed with VoltGet for Linux, in media/ beside the voltget executable (the .deb: /usr/lib/voltget/media/; the portable folder: <folder>/media/), each file mode 0755. Every file is pinned here and in crates/voltget-helpers/src/resolve.rs LINUX_APPROVED (tests/bundle_manifest.rs keeps the two equal). scripts/fetch-helpers.mjs --platform linux fetches them from the publishers into a verified cache; scripts/stage-media.mjs --platform linux copies them from that cache, never from the network.",
+  "platform": "linux",
+  "tools": [
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg",
+      "version": "n9.0.2-39-g7adfbe40dc-20261031",
+      "dev_folder": "ffmpeg/n9.0.2-39-lgpl-btbn-linux64",
+      "license": "LGPL-3.0-or-later (configure: --enable-version3, no GPL or non-free parts; LAME, libopus, libvorbis, libvpx, dav1d, libaom, OpenH264, OpenSSL and others linked in statically as built by BtbN/FFmpeg-Builds)",
+      "license_files": ["LGPL-3.0.txt", "GPL-3.0.txt"],
+      "source": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-lgpl-9.0.tar.xz",
+      "source_sha256": "6046d6731b26f58887e953561551d254a6eec9fbca4100dfeab56e19af8328d5",
+      "corresponding_source": "https://github.com/FFmpeg/FFmpeg/tree/7adfbe40dc (release/9.0 branch, n9.0.2 plus 39 commits) and the BtbN build scripts at https://github.com/BtbN/FFmpeg-Builds, release autobuild-2026-10-31-12-59",
+      "files": [
+        { "name": "ffmpeg", "sha256": "d372f20463a8ffb9eef1675242cdbf9aae19b647503b073fc9b5b1f42b91c94a" },
+        { "name": "ffprobe", "sha256": "9a7f735d3df4f56dd8406cd7a03a227686bec55b1edc496c25bd8b1867e44498" }
+      ]
+    },
+    {
+      "id": "yt-dlp",
+      "name": "yt-dlp",
+      "version": "2026.08.19",
+      "dev_folder": "yt-dlp/2026.08.19-linux",
+      "license": "yt-dlp: Unlicense. The Linux executable (yt-dlp_linux) bundles Python and third-party packages, some GPLv3+-licensed, so the executable as a whole is distributed under GPL-3.0-or-later (yt-dlp README, Licensing).",
+      "license_files": ["yt-dlp.UNLICENSE.txt", "GPL-3.0.txt"],
+      "source": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_linux",
+      "corresponding_source": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.tar.gz and https://github.com/yt-dlp/yt-dlp/tree/2026.08.19 (THIRD_PARTY_LICENSES.txt lists the bundled packages)",
+      "files": [{ "name": "yt-dlp_linux", "sha256": "58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a" }]
+    },
+    {
+      "id": "quickjs",
+      "name": "QuickJS-NG",
+      "version": "0.17.0",
+      "dev_folder": "quickjs/0.17.0-linux-x86_64",
+      "license": "MIT",
+      "license_files": ["QuickJS-NG.LICENSE.txt"],
+      "source": "https://github.com/quickjs-ng/quickjs/releases/download/v0.17.0/qjs-linux-x86_64",
+      "corresponding_source": "https://github.com/quickjs-ng/quickjs/tree/v0.17.0",
+      "files": [{ "name": "qjs", "sha256": "0bfc02511a9f549c28b53880d988fc7cd5d361e90c5e8afdfcd7dc6774ceace5" }]
+    }
+  ]
+}

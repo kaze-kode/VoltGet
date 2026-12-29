@@ -1,0 +1,4 @@
+vcpkg_installed/
+vcpkg-cache/
+native-libs.sha256
+vcpkg-work/

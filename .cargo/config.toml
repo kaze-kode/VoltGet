@@ -1,0 +1,9 @@
+# The C and C++ runtime is linked statically into every VoltGet binary, so no
+# Visual C++ Redistributable is needed on the user's machine. libtorrent and
+# its Boost and OpenSSL are built the same way (native/triplets), and the `cc`
+# crate compiles every C/C++ object /MT when this feature is on. A build that
+# overrides rustflags (RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS) must keep it:
+# apps/desktop/scripts/release-flags.mjs does, and voltget-torrent-lt's build
+# script refuses to link libtorrent without it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The VoltGet Guide (windows/HelpWindow.tsx): the search box and the
+// articles in groups on the left (nav.pages.help-nav, 230 px), the article on
+// the right (.page.help-article), Copy Support Information and Close below.
+// As in the WebView2 window, the body scrolls as one: the list and the
+// article move together, with Chromium's 12 px bar at the body's end.
+//
+// Text uses "Inter Options" as the Options window does (Inter with its lines
+// 2834/2048 em tall), so a wrapped text (WTxt) is given exactly the CSS line
+// height: 1.55 in the article (`.help-article`), in "Inter Article" (the same Inter, its lines 1.55 em: Slint has
+// no line-height, so the font carries it), the language's `--lh` in the list.
+
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, HRow, VCol, Txt, WTxt, WebScrollBar } from "widgets.slint";
+import { ButtonBar } from "add.slint";
+import "fonts/Inter-Options-latin.ttf";
+import "fonts/Inter-Article-latin.ttf";
+
+// the list: 0 an article (button.page-tab), 1 a group's title or the search's results line (.page-group-title)
+export struct HelpNav { kind: int, id: string, label: string, active: bool }
+
+// a row of the article: 0 p, 1 h2.section-title, 2 a bulleted item, 3 a numbered item; `above` is the space the
+// CSS puts above it (the column's 12 px gap, the title's and a heading's margins, 3 px between a list's items)
+export struct HelpBlock { kind: int, text: string, marker: string, above: length }
+
+// a component in Help › Legal (help/ThirdPartyNotices.tsx): its summary line, and when opened its link, authors
+// and license texts
+export struct HelpNotice { name: string, version: string, license: string, open: bool, url: string, authors: string, texts: [string] }
+
+// button.page-tab (5 px 8 px, wraps) or .page-group-title (11 px, 600, 4 px 8 px 2 px)
+component HelpTab inherits Rectangle {
+    in property <HelpNav> n;
+    callback go(string);
+    property <bool> kb;
+    height: tl.preferred-height;
+    border-radius: Theme.r1;
+    background: n.kind != 0 ? transparent : n.active ? Theme.selected : ta.has-hover ? Theme.hover : transparent;
+    if n.kind == 0: fs := FocusScope {
+        accessible-role: button;
+        accessible-label: n.label;
+        accessible-item-selected: n.active;
+        accessible-action-default => { root.go(n.id); }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.go(n.id); return accept; }
+            return reject;
+        }
+        changed has-focus => { root.kb = self.has-focus; }
+    }
+    if n.kind == 1: Rectangle { accessible-role: text; accessible-label: n.label; }
+    ta := TouchArea { enabled: n.kind == 0; clicked => { root.go(n.id); } }
+    tl := VerticalLayout {
+        padding-left: Theme.s2;
+        padding-right: Theme.s2;
+        padding-top: n.kind == 1 ? 4px : 5px;
+        padding-bottom: n.kind == 1 ? 2px : 5px;
+        Text {
+            property <length> one: self.font-metrics.ascent - self.font-metrics.descent;
+            height: max(1, round(self.preferred-height / max(1px, one))) * self.font-size * Theme.lh;
+            horizontal-alignment: I18n.align-start;
+            accessible-role: none;
+            text: n.label;
+            font-size: n.kind == 1 ? Theme.fs-xs : Theme.fs;
+            font-weight: n.kind == 1 ? 600 : 400;
+            letter-spacing: n.kind == 1 && !Theme.caseless ? 0.55px : 0;
+            color: n.kind == 1 ? Theme.text-3 : Theme.text;
+            wrap: word-wrap;
+        }
+    }
+    if root.kb: Rectangle { border-radius: Theme.r1; border-width: 2px; border-color: Theme.focus; }
+}
+
+// pre.notices-text: Consolas 11.5 px (its lines Consolas's own, not the 1.45 of the CSS: Slint has no line-height), 8 px 12 px inside a 1 px border on --input, at most 260 px, then it
+// scrolls on its own
+component NoticeText inherits Rectangle {
+    in property <string> text;
+    property <length> content: pt.preferred-height + 16px;
+    property <length> range: max(0px, content - 260px);
+    property <length> scroll;
+    // the bar takes 12 px once the text no longer fits (set from the range, not bound to it: the width it takes
+    // changes the text's height)
+    property <bool> bar;
+    changed range => {
+        if (root.scroll > root.range) { root.scroll = root.range; }
+        if (!root.bar && root.range > 0) { root.bar = true; } else if (root.bar && root.range <= 0) { root.bar = false; }
+    }
+    height: min(content, 260px) + 2px;
+    border-radius: Theme.r1;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.input;
+    clip: true;
+    TouchArea {
+        scroll-event(e) => {
+            if (root.range <= 0) { return reject; }
+            root.scroll = clamp(root.scroll - e.delta-y * 100 / 60, 0, root.range);
+            return accept;
+        }
+    }
+    pt := Text {
+        x: 1px + Theme.s3;
+        y: 1px + Theme.s2 - root.scroll;
+        width: root.width - 2px - 2 * Theme.s3 - (root.bar ? 12px : 0);
+        height: self.preferred-height;
+        text: root.text;
+        // a <pre> with no font of its own: the browser's monospace, Consolas on Windows (not --mono)
+        font-family: "Consolas";
+        font-size: 11.5px;
+        color: Theme.text;
+        wrap: word-wrap;
+        horizontal-alignment: left;
+        accessible-role: none;
+    }
+    if root.bar: WebScrollBar {
+        x: root.width - 1px - 12px;
+        y: 1px;
+        height: root.height - 2px;
+        view-h: self.height;
+        content-h: root.content;
+        scroll <=> root.scroll;
+    }
+}
+
+export component HelpWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.help"));
+    icon: @image-url("icon-64.png");
+    preferred-width: 834px;
+    preferred-height: 614px;
+    min-width: 640px;
+    min-height: 474px;
+    no-frame: true;
+    background: Theme.surface;
+    // round 94 (found on screen): the std AboutSlint (with the notices) paints its version and link in the std
+    // palette's scheme: the app's theme, not the system's (else dark grey on the dark surface)
+    property <bool> dark-theme: Theme.dark;
+    changed dark-theme => { Palette.color-scheme = self.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = self.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+    default-font-family: Theme.font == "Inter Variable" ? "Inter Options" : Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    in property <bool> is-max;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+    in property <[HelpNav]> nav;
+    in property <string> title-text;
+    in property <[HelpBlock]> blocks;
+    in property <bool> legal;
+    in property <bool> notices-failed;
+    in property <string> notices-title;
+    in property <[HelpNotice]> notices;
+    in property <string> action;          // "Open Proxy", empty for none
+    in property <bool> support;           // a troubleshooting article: the support section
+    in-out property <string> search;
+    in-out property <length> scroll;
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback page(string);
+    callback searched(string);
+    callback toggle-notice(int);
+    callback act();
+    callback copy-support();
+    public function focus-search() { sf.focus-input(); }
+
+    // the article's measure: `.help-article > * { max-width: 68ch }`, 68 of the font's "0" (measured together: Slint
+    // rounds a text's width up to a pixel, which one "0" times 68 would multiply)
+    // (a heading's in its own bold: wider than the article in Latin scripts, 490.8 px in Arabic)
+    ch := Text { visible: false; width: 0; height: 0; text: "00000000000000000000000000000000000000000000000000000000000000000000"; font-family: root.article-font; accessible-role: none; }
+    chb := Text { visible: false; width: 0; height: 0; text: "00000000000000000000000000000000000000000000000000000000000000000000"; font-weight: 600; font-family: root.article-font; accessible-role: none; }
+    property <length> measure: ch.preferred-width;
+    property <string> article-font: Theme.font == "Inter Variable" ? "Inter Article" : Theme.font;
+    property <length> measure-bold: chb.preferred-width;
+    // what the measure leaves of the article's width (its 14 px padding a side), taken from the body's own width:
+    // the article's width is the layout's answer, which the caps feed
+    property <length> art-w: content.width - 230px - 28px;
+    property <length> cap: max(0px, root.art-w - root.measure);
+    property <length> cap-bold: max(0px, root.art-w - root.measure-bold);
+
+    // the body's own scrollbar takes 12 px of its width, as Chromium's classic one does: on once the content no
+    // longer fits, off once it fits again
+    property <bool> scrolls;
+    property <length> range: max(0px, content.preferred-height - body.height);
+    changed range => {
+        if (root.scroll > root.range) { root.scroll = root.range; }
+        if (!root.scrolls && root.range > 0) { root.scrolls = true; }
+        else if (root.scrolls && root.range <= 0) { root.scrolls = false; }
+    }
+
+    wfs := FocusScope {
+        // Escape: clears a search typed in the box, else closes the window (Frame)
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (root.search != "" && sf.has-focus) { root.search = ""; root.searched(""); return accept; }
+                root.close-request();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            TitleBar {
+                title: root.title; fill: Theme.bg;
+                maximized: root.is-max; inactive: root.inactive; max-hot: root.max-hot; max-down: root.max-down;
+                minimize => { root.minimize(); } toggle-maximize => { root.toggle-maximize(); } close => { root.close-request(); }
+            }
+            body := TouchArea {
+                vertical-stretch: 1;
+                scroll-event(e) => {
+                    if (root.range <= 0) { return reject; }
+                    root.scroll = clamp(root.scroll - e.delta-y * 100 / 60, 0, root.range);
+                    return accept;
+                }
+                // the keys a focused control leaves scroll the body, as Chromium scrolls the focused element's
+                // scroller: arrows 40 px, a page 87.5 % of the view, Home/End
+                FocusScope {
+                    width: parent.width;
+                    height: parent.height;
+                    focus-on-click: false;
+                    focus-on-tab-navigation: false;
+                    key-pressed(e) => {
+                        if (root.range <= 0) { return reject; }
+                        if (e.text == Key.DownArrow) { root.scroll = min(root.range, root.scroll + 40px); return accept; }
+                        if (e.text == Key.UpArrow) { root.scroll = max(0px, root.scroll - 40px); return accept; }
+                        if (e.text == Key.PageDown) { root.scroll = min(root.range, root.scroll + body.height * 0.875); return accept; }
+                        if (e.text == Key.PageUp) { root.scroll = max(0px, root.scroll - body.height * 0.875); return accept; }
+                        if (e.text == Key.End) { root.scroll = root.range; return accept; }
+                        if (e.text == Key.Home) { root.scroll = 0; return accept; }
+                        return reject;
+                    }
+                    // Inside a Flickable, what the body hides stays in the Tab order. It never scrolls itself:
+                    // the content moves by its y.
+                    Flickable {
+                        width: parent.width;
+                        height: parent.height;
+                        interactive: false;
+                        content-width: self.width;
+                        content-height: self.height;
+                        // nav.pages: --panel and a line at its end, as tall as the body's content
+                        Rectangle {
+                            x: I18n.rtl ? content.x + content.width - 230px : content.x;
+                            y: content.y;
+                            width: 230px;
+                            height: content.height;
+                            background: Theme.panel;
+                            Rectangle { x: I18n.rtl ? 0 : parent.width - 1px; width: 1px; background: Theme.border; }
+                        }
+                        content := HRow {
+                            x: I18n.rtl && root.scrolls ? 12px : 0;
+                            y: -root.scroll;
+                            width: parent.width - (root.scrolls ? 12px : 0);
+                            height: max(self.preferred-height, body.height);
+                            spacing: 0;
+                            // nav.pages.help-nav: 10 px 8 px, entries 2 px apart, groups 10 px
+                            VCol { layout-order: I18n.rtl ? -1000 : 0;
+                                width: 230px;
+                                pad-start: Theme.s2;
+                                pad-end: Theme.s2 + 1px;
+                                padding-top: 10px;
+                                padding-bottom: 10px;
+                                spacing: 0;
+                                alignment: start;
+                                // .search: 30 px, 1 px border and 12 px inside, the icon then the box
+                                Rectangle {
+                                    height: 30px;
+                                    border-radius: Theme.r2;
+                                    border-width: 1px;
+                                    border-color: sf.has-focus ? Theme.focus : Theme.border-strong;
+                                    background: Theme.input;
+                                    if sf.has-focus: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: Theme.r2 + 1px; border-width: 1px; border-color: Theme.focus; }
+                                    HRow {
+                                        pad-start: 13px;
+                                        pad-end: 13px;
+                                        spacing: 3px;
+                                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/search.svg"); size: 16px; tint: Theme.text-2; } }
+                                        sf := Field {
+                                            layout-order: I18n.rtl ? -2000 : 0;
+                                            horizontal-stretch: 1;
+                                            placeholder-color: Theme.text-2;
+                                            h: 28px;
+                                            border-width: 0;
+                                            background: transparent;
+                                            emphasis-focus: false;
+                                            font-size: 13.5px;
+                                            text <=> root.search;
+                                            placeholder: I18n.t("help.search");
+                                            label: I18n.t("help.search");
+                                            edited(t) => { root.searched(t); }
+                                        }
+                                        if root.search != "": TouchArea {
+                                            layout-order: I18n.rtl ? -3000 : 0;
+                                            width: 16px;
+                                            accessible-role: button;
+                                            accessible-label: I18n.t("filter.clear");
+                                            accessible-action-default => { root.search = ""; root.searched(""); }
+                                            clicked => { root.search = ""; root.searched(""); sf.focus-input(); }
+                                            Icon { source: @image-url("icons/x.svg"); size: 16px; tint: Theme.text-2; }
+                                        }
+                                    }
+                                }
+                                // the first group 10 px below (8 px margin and the list's 2 px gap)
+                                Rectangle { height: 10px; }
+                                for n[i] in root.nav: VerticalLayout {
+                                    padding-top: i == 0 ? 0 : n.kind == 1 ? 10px : 2px;
+                                    HelpTab { n: n; go(id) => { root.page(id); } }
+                                }
+                            }
+                            // article.page.help-article: 14 px inside; a column 12 px apart, lines 1.55
+                            art := VCol { layout-order: I18n.rtl ? -2000 : 0;
+                                horizontal-stretch: 1;
+                                padding: 14px;
+                                spacing: 0;
+                                alignment: start;
+                                // h1.help-title
+                                WTxt { text: root.title-text; font-size: Theme.fs-lg; font-weight: 600; css-lh: 1.55; font-family: root.article-font; color: Theme.text; }
+                                for b in root.blocks: VCol {
+                                    padding-top: b.above;
+                                    pad-end: b.kind == 1 ? root.cap-bold : root.cap;
+                                    if b.kind == 0: WTxt { text: b.text; css-lh: 1.55; font-family: root.article-font; color: Theme.text; }
+                                    if b.kind == 1: WTxt { text: b.text; css-lh: 1.55; font-family: root.article-font; font-weight: 600; color: Theme.text; }
+                                    // li: 1.4 em in, the marker before it
+                                    if b.kind >= 2: Rectangle {
+                                        height: li.css-h;
+                                        li := WTxt { x: I18n.rtl ? 0 : Theme.fs * 1.4; width: parent.width - Theme.fs * 1.4; text: b.text; css-lh: 1.55; font-family: root.article-font; color: Theme.text; }
+                                        if b.kind == 2: Rectangle {
+                                            // the disc: 5 px, its far side 8 px before the item
+                                            x: I18n.rtl ? parent.width - Theme.fs * 1.4 + 8px : Theme.fs * 1.4 - 8px - 5px;
+                                            y: (Theme.fs * 1.55 - 5px) / 2;
+                                            width: 5px;
+                                            height: 5px;
+                                            border-radius: 2.5px;
+                                            background: Theme.text;
+                                        }
+                                        if b.kind == 3: Text {
+                                            // "1. ": the number and its point end a space before the item
+                                            x: I18n.rtl ? parent.width - Theme.fs * 1.4 + 3.5px : 0;
+                                            width: Theme.fs * 1.4 - 3.5px;
+                                            height: Theme.fs * 1.55;
+                                            text: b.marker;
+                                            font-family: root.article-font;
+                                            color: Theme.text;
+                                            vertical-alignment: center;
+                                            horizontal-alignment: I18n.rtl ? left : right;
+                                            accessible-role: none;
+                                        }
+                                    }
+                                }
+                                // Help › Legal: section.notices
+                                if root.legal && root.notices-failed: VerticalLayout {
+                                    padding-top: 12px;
+                                    WTxt { text: I18n.t("help.legal.unavailable"); css-lh: 1.55; font-family: root.article-font; color: Theme.warn; }
+                                }
+                                if root.legal && !root.notices-failed: VCol {
+                                    padding-top: 12px;
+                                    pad-end: root.cap;
+                                    spacing: 0;
+                                    // h2.section-title (8 px above and below)
+                                    VerticalLayout {
+                                        padding-top: Theme.s2;
+                                        padding-bottom: Theme.s2;
+                                        WTxt { text: root.notices-title; css-lh: 1.55; font-family: root.article-font; font-weight: 600; color: Theme.text; }
+                                    }
+                                    // Slint, the toolkit this window is drawn with: its attribution with the notices (round 94)
+                                    HorizontalLayout { alignment: center; padding-bottom: Theme.s2; AboutSlint { } }
+                                    // ul.notices-list: a 1 px border; `.help-article ul` puts its items 1.4 em in, 3 px apart, a
+                                    // line between them
+                                    Rectangle {
+                                        height: nl.preferred-height + 2px;
+                                        border-radius: Theme.r2;
+                                        border-width: 1px;
+                                        border-color: Theme.border;
+                                        nl := VerticalLayout {
+                                            x: I18n.rtl ? 1px : 1px + Theme.fs * 1.4;
+                                            y: 1px;
+                                            width: parent.width - 2px - Theme.fs * 1.4;
+                                            height: self.preferred-height;
+                                            spacing: 0;
+                                            for c[i] in root.notices: VerticalLayout {
+                                                padding-top: i == 0 ? 0 : 3px;
+                                                spacing: 0;
+                                                if i > 0: Rectangle { height: 1px; background: Theme.border; }
+                                                // summary: 6 px 12 px; the name (600), its version (muted), the license at the end
+                                                Rectangle {
+                                                    height: 32.6px;
+                                                    accessible-role: button;
+                                                    accessible-label: c.name + " " + c.version + " " + c.license;
+                                                    accessible-expandable: true;
+                                                    accessible-expanded: c.open;
+                                                    accessible-action-default => { root.toggle-notice(i); }
+                                                    accessible-action-expand => { if (!c.open) { root.toggle-notice(i); } }
+                                                    TouchArea { clicked => { root.toggle-notice(i); } }
+                                                    HRow {
+                                                        pad-start: Theme.s3;
+                                                        pad-end: Theme.s3;
+                                                        spacing: Theme.s2;
+                                                        // dir="ltr" each, in the row's own order
+                                                        Txt { layout-order: I18n.rtl ? -1000 : 0; text: c.name; font-weight: 600; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 0; max-width: self.preferred-width; }
+                                                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: c.version; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 0; width: self.preferred-width; }
+                                                        Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                                                        Txt { layout-order: I18n.rtl ? -4000 : 0; text: c.license; font-size: Theme.fs-sm; color: Theme.text-2; vertical-alignment: center; horizontal-stretch: 0; width: self.preferred-width; }
+                                                    }
+                                                }
+                                                // .notices-body: 0 12 px 12 px; the link and the authors (4 px under each), each text 8 px below
+                                                if c.open: VCol {
+                                                    pad-start: Theme.s3;
+                                                    pad-end: Theme.s3;
+                                                    padding-bottom: Theme.s3;
+                                                    spacing: 0;
+                                                    WTxt { text: c.url; font-size: Theme.fs-sm; color: Theme.text-2; horizontal-alignment: left; }
+                                                    if c.authors != "": VerticalLayout { padding-top: 4px; WTxt { text: c.authors; font-size: Theme.fs-sm; color: Theme.text-2; horizontal-alignment: left; } }
+                                                    if c.texts.length == 0: VerticalLayout { padding-top: 4px; WTxt { text: I18n.t("help.legal.noText"); font-size: Theme.fs-sm; color: Theme.text; } }
+                                                    for x in c.texts: VerticalLayout { padding-top: Theme.s2; NoticeText { text: x; } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                // .section-actions.start: the window the article is about
+                                if root.action != "": HRow {
+                                    padding-top: 12px;
+                                    align: start;
+                                    Btn { layout-order: I18n.rtl ? -1000 : 0; text: root.action; small: true; clicked => { root.act(); } }
+                                }
+                                // section.panel-section.help-support: 12 px margin, a line, 12 px; the heading, what is copied, the button
+                                if root.support: VCol {
+                                    padding-top: 24px;
+                                    pad-end: root.cap;
+                                    spacing: 0;
+                                    Rectangle { height: 1px; background: Theme.border; }
+                                    VerticalLayout {
+                                        padding-top: 12px + Theme.s2;
+                                        padding-bottom: Theme.s2;
+                                        WTxt { text: I18n.t("help.support.title"); css-lh: 1.55; font-family: root.article-font; font-weight: 600; color: Theme.text; }
+                                    }
+                                    VerticalLayout {
+                                        padding-bottom: Theme.s2;
+                                        WTxt { text: I18n.t("help.support.body"); css-lh: 1.55; font-family: root.article-font; color: Theme.text-2; }
+                                    }
+                                    HRow {
+                                        align: start;
+                                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("help.support.copy"); small: true; has-icon: true; icon: @image-url("icons/clipboard-copy.svg"); icon-size: 16px; clicked => { root.copy-support(); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.scrolls: WebScrollBar {
+                        x: I18n.rtl ? 0 : parent.width - 12px;
+                        height: parent.height;
+                        view-h: body.height;
+                        content-h: content.preferred-height;
+                        scroll <=> root.scroll;
+                    }
+                }
+            }
+            ButtonBar {
+                Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("help.support.copy"); has-icon: true; icon: @image-url("icons/clipboard-copy.svg"); icon-size: 16px; clicked => { root.copy-support(); } }
+                Rectangle { layout-order: I18n.rtl ? -2000 : 0; horizontal-stretch: 1; }
+                Btn { layout-order: I18n.rtl ? -3000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+}

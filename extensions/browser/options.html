@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<title>VoltGet settings</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body class="options">
+<main class="popup options-page">
+  <header class="head">
+    <img class="mark" src="icons/voltget-app-icon.svg" alt="" width="18" height="18">
+    <span class="name">VoltGet — which downloads it takes</span>
+  </header>
+
+  <section class="panel">
+    <h2>File size</h2>
+    <label class="field">
+      <span class="label">Leave files smaller than this with the browser (MB, 0 for none)</span>
+      <input type="number" id="minMb" min="0" step="0.1" inputmode="decimal">
+    </label>
+    <p class="muted small">Applies only when the browser knows the size before the download starts.</p>
+  </section>
+
+  <section class="panel">
+    <h2>File types</h2>
+    <label class="field">
+      <span class="label">Always leave these with the browser</span>
+      <input type="text" id="ignoreTypes" placeholder="pdf, txt" spellcheck="false" autocomplete="off">
+    </label>
+    <label class="field">
+      <span class="label">Only take these (leave empty for every type)</span>
+      <input type="text" id="onlyTypes" placeholder="zip, iso, mp4" spellcheck="false" autocomplete="off">
+    </label>
+    <p class="muted small">Separate types with spaces or commas. The type comes from the file name, or from the address when the browser has no name yet.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Sites</h2>
+    <p class="muted small">A rule for a site also covers its subdomains, unless a subdomain has its own rule.</p>
+    <ul class="list" id="sites" aria-label="Site rules"></ul>
+    <p class="empty muted" id="noSites" hidden>No site rules. Use the switch in the VoltGet button's menu on a site, or add one here.</p>
+    <div class="add-site">
+      <input type="text" id="siteHost" placeholder="example.com" spellcheck="false" autocomplete="off" aria-label="Site">
+      <button class="btn btn-secondary btn-sm" id="siteNever" type="button">Leave with browser</button>
+      <button class="btn btn-secondary btn-sm" id="siteAlways" type="button">Always capture</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <button class="btn btn-primary" id="save" type="button">Save</button>
+    <span class="muted small" id="saved" role="status"></span>
+  </footer>
+</main>
+<script src="lib/compat.js"></script>
+<script src="lib/policy.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

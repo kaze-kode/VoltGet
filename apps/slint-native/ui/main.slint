@@ -1,0 +1,2371 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The main window (main/MainWindow.tsx and its parts), drawn as desktop.css
+// draws it: title bar, menu bar, toolbar, sidebar, work head, filter bar,
+// the download table, the details pane and the status bar.
+
+import { ListView } from "std-widgets.slint";
+import "fonts/Inter-Options-latin.ttf";
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, Field, Select, SegBar, MenuEntry, MenuPanel, HRow, VCol, Txt, WTxt, Bdi, WebScrollBar, Checkbox, TrapEdge } from "widgets.slint";
+
+export struct DlRow {
+    id: int,
+    name: string,
+    kind: int,          // FileKindIcon: 0 file 1 archive 2 video 3 audio 4 text 5 pdf 6 image 7 box 8 cog
+    size: string,
+    fills: [float],
+    pct: string,
+    status: string,
+    status-icon: int,   // see status-image()
+    tone: int,          // 0 active 1 ok 2 warn 3 error 4 neutral
+    spinning: bool,
+    speed: string,
+    eta: string,
+    source: string,
+    health: string,
+    health-icon: int,
+    health-tone: int,
+    selected: bool,
+    a11y: string,
+    cells: [string],    // each shown column's text, for the columns drawn as plain text (TCol.kind 4, 5)
+}
+
+// a shown column (model/columns.tsx), in the order it is drawn (reversed for right to left): kind 0 name,
+// 1 progress, 2 status, 3 source, 4 text, 5 a number (end-aligned)
+export struct TCol {
+    id: string,
+    title: string,
+    width: length,
+    kind: int,
+    ltr: bool,          // dir="ltr": a path, left to right in every language
+    last: bool,         // the column at the reading end: no line after it
+}
+
+export struct NavEntry {
+    id: string,
+    label: string,
+    count: int,
+    show-count: bool,
+    icon: int,          // see nav-image()
+    active: bool,
+    group: bool,        // a collapsible group row (chevron)
+    open: bool,
+    child: bool,
+}
+
+export struct TbItem {
+    id: string,
+    label: string,
+    tip: string,
+    icon: int,          // see tb-image()
+    enabled: bool,
+    sep-before: bool,
+}
+
+export struct Inspect {
+    shown: bool,
+    many: bool,
+    name: string,
+    kind: int,
+    line: string,
+    source: string,
+    health: string,
+    health-icon: int,
+    health-tone: int,
+    can-pause: bool,
+    can-resume: bool,
+    none-text: string,
+}
+
+export struct Dialog {
+    shown: bool,
+    kind: int,          // 0 info 1 warn 2 danger
+    title: string,
+    body: string,
+    detail: string,
+    ok: string,
+    ok-kind: int,       // Btn kind: 1 primary, 3 danger
+    cancel: string,
+    extra: string,      // a third button (e.g. "Do it now"), empty for none
+}
+
+// the custom speed limit (ui/SpeedLimitDialog.tsx)
+export struct SpeedLimitView {
+    shown: bool,
+    title: string,
+    text: string,       // what the box starts with
+    unit: int,          // 0 KB/s, 1 MB/s
+    hint: string,       // the range, or what is wrong once something is typed
+    problem: bool,
+    can-apply: bool,
+    focus: int,         // each change puts the keyboard in the box
+    label: string,
+    unit-label: string,
+    cancel: string,
+    apply: string,
+}
+
+// a key and what it does (.kv-table: Keyboard Shortcuts)
+export struct KvRow {
+    key: string,
+    value: string,
+}
+
+// an in-window dialog that only tells (main/ShortcutsDialog.tsx, main/UpdateDialog.tsx)
+export struct InfoView {
+    shown: bool,
+    wide: bool,          // .update-dialog: 500 px, else .dialog's 460
+    title: string,
+    body: string,        // .update-dialog p
+    body-error: bool,
+    rows: [KvRow],
+    widest-key: string,  // sizes the key column (the keys are monospaced)
+    close: string,
+    close-primary: bool,
+    action: string,      // a second, primary button ("Check again"), empty for none
+    extra: string,       // a button between the two ("Install when transfers finish")
+    facts: [KvRow],      // plain pairs: the new version, its size
+    notes-title: string,
+    notes: string,       // release notes, as plain text
+    link: string,        // under the notes: all of them, or fewer
+    progress: float,     // 0 to 1; below 0 no bar (only where progress-text is set)
+    progress-text: string,
+    enter-closes: bool,
+    to-end: bool,        // opens scrolled to its end, where the focused button is
+}
+
+// a tag in the Tags dialog (main/TagsDialog.tsx): 0 none, 1 every selected download has it (ticked), 2 some (mixed)
+export struct TagMark {
+    text: string,
+    mark: int,
+}
+
+export struct TagsView {
+    shown: bool,
+    title: string,
+    tags: [TagMark],
+    none-yet: string,    // p.muted when no tag is in use
+    list-label: string,
+    add-label: string,
+    placeholder: string,
+    cancel: string,
+    save: string,
+}
+
+// Customize Toolbar (main/Toolbar.tsx): a button the toolbar can hold, ticked when it shows; the row Move Up and
+// Move Down move
+export struct TbCheck {
+    label: string,
+    icon: int,          // Icons.tb()
+    on: bool,
+    focused: bool,
+}
+
+export struct ToolbarView {
+    shown: bool,
+    title: string,
+    rows: [TbCheck],
+    can-up: bool,
+    can-down: bool,
+    up: string,
+    down: string,
+    reset: string,
+    cancel: string,
+    save: string,
+}
+
+// Refresh Download Address (main/RefreshAddressDialog.tsx)
+export struct RefreshView {
+    shown: bool,
+    title: string,
+    file: string,        // p.refresh-file: the name · how much has arrived
+    help: string,        // p.opt-help
+    label: string,       // "New link"
+    url: string,         // what the box starts with
+    editable: bool,      // the box is off while checking, using or showing a verdict
+    focus: int,          // each change puts the keyboard in the box
+    old: string,         // p.refresh-old: "Old link:" and the link, on one line
+    problem: string,     // p.field-error: what is wrong with the link, or the refusal
+    checking: string,    // p.refresh-status while the Core checks
+    verdict: string,     // p.refresh-verdict
+    verdict-kind: int,   // 0 continue (--ok), 1 start over (--warn), 2 nothing (--error)
+    reason: string,      // p.small.muted: the Core's reason, as it says it
+    busy: bool,
+    cancel: string,      // Cancel, or Close once the verdict leaves nothing to do
+    primary: int,        // 0 none, 1 Check Link, 2 Continue, 3 Start Over (danger)
+    primary-text: string,
+    can-primary: bool,
+    browser: string,     // "Get It from the Browser", empty when this copy does not listen for browsers
+    waiting: string,     // p.refresh-status while the browser's link is awaited
+    captured: string,    // "The browser sent a new link."
+}
+
+export struct ToastView {
+    shown: bool,
+    kind: int,          // 0 ok 1 info 2 warn
+    text: string,
+    detail: string,     // the reason, under the text (round 98, M8)
+    action: string,
+    dismiss: string,
+}
+
+export struct StatusBar {
+    state: string,
+    // the running downloads' speed (empty when none runs) and the networks carrying them when two or more do
+    speed: string,
+    links: string,
+    links-tip: string,
+    version: string,
+    queued: string,
+    browser: string,
+    browser-attention: bool,
+    // one line a browser, then what a click does (StatusBar.tsx browserTip)
+    browser-tip: string,
+    boost: string,
+    limit: string,
+}
+
+export global Icons {
+    public pure function file(k: int) -> image {
+        return k == 1 ? @image-url("icons/file-archive.svg")
+            : k == 2 ? @image-url("icons/file-video-2.svg")
+            : k == 3 ? @image-url("icons/file-music.svg")
+            : k == 4 || k == 5 ? @image-url("icons/file-text.svg")
+            : k == 6 ? @image-url("icons/file-image.svg")
+            : k == 7 ? @image-url("icons/file-box.svg")
+            : k == 8 ? @image-url("icons/file-cog.svg")
+            : @image-url("icons/file.svg");
+    }
+    // status.ts icons, by index
+    public pure function status(i: int) -> image {
+        return i == 0 ? @image-url("icons/circle.svg")
+            : i == 1 ? @image-url("icons/loader.svg")
+            : i == 2 ? @image-url("icons/refresh-cw.svg")
+            : i == 3 ? @image-url("icons/shield-check.svg")
+            : i == 4 ? @image-url("icons/hourglass.svg")
+            : i == 5 ? @image-url("icons/wifi-off.svg")
+            : i == 6 ? @image-url("icons/calendar-clock.svg")
+            : i == 7 ? @image-url("icons/gauge.svg")
+            : i == 8 ? @image-url("icons/key-round.svg")
+            : i == 9 ? @image-url("icons/clock.svg")
+            : i == 10 ? @image-url("icons/circle-pause.svg")
+            : i == 11 ? @image-url("icons/check.svg")
+            : i == 12 ? @image-url("icons/x.svg")
+            : i == 13 ? @image-url("icons/x-circle.svg")
+            : i == 14 ? @image-url("icons/shield-alert.svg")
+            : i == 15 ? @image-url("icons/scan-search.svg")
+            : i == 16 ? @image-url("icons/users.svg")
+            : i == 17 ? @image-url("icons/server-cog.svg")
+            : i == 18 ? @image-url("icons/upload.svg")
+            : i == 19 ? @image-url("icons/shield-ellipsis.svg")
+            : i == 20 ? @image-url("icons/shield-x.svg")
+            : i == 21 ? @image-url("icons/shield-question.svg")
+            : i == 22 ? @image-url("icons/file-archive.svg")
+            : i == 23 ? @image-url("icons/package-open.svg")
+            : i == 24 ? @image-url("icons/file-lock-2.svg")
+            : i == 25 ? @image-url("icons/alert-triangle.svg")
+            : @image-url("icons/folder-open.svg");
+    }
+    public pure function nav(i: int) -> image {
+        return i == 0 ? @image-url("icons/download.svg")
+            : i == 1 ? @image-url("icons/circle-arrow-down.svg")
+            : i == 2 ? @image-url("icons/list-ordered.svg")
+            : i == 3 ? @image-url("icons/circle-pause.svg")
+            : i == 4 ? @image-url("icons/check-circle-2.svg")
+            : i == 5 ? @image-url("icons/alert-circle.svg")
+            : i == 6 ? @image-url("icons/file-text.svg")
+            : i == 7 ? @image-url("icons/file-video.svg")
+            : i == 8 ? @image-url("icons/file-audio.svg")
+            : i == 9 ? @image-url("icons/file-archive.svg")
+            : i == 10 ? @image-url("icons/app-window.svg")
+            : i == 11 ? @image-url("icons/file.svg")
+            : i == 12 ? @image-url("icons/layers.svg")
+            : i == 13 ? @image-url("icons/tag.svg")
+            : i == 14 ? @image-url("icons/filter.svg")
+            : i == 15 ? @image-url("icons/folder.svg")
+            : i == 16 ? @image-url("icons/hash.svg")
+            : @image-url("icons/file-image.svg");
+    }
+    public pure function health(i: int) -> image {
+        return i == 2 ? @image-url("icons/loader.svg")
+            : i == 3 ? @image-url("icons/refresh-cw.svg")
+            : i == 4 ? @image-url("icons/shield-ellipsis.svg")
+            : i == 5 ? @image-url("icons/key-round.svg")
+            : i == 6 ? @image-url("icons/x.svg")
+            : i == 7 ? @image-url("icons/triangle-alert.svg")
+            // A-04: a source that answered; a link, as nothing of the file was compared
+            : @image-url("icons/link-2.svg");
+    }
+    public pure function tone(t: int) -> color {
+        return t == 1 ? Theme.ok : t == 2 ? Theme.warn : t == 3 ? Theme.error : t == 0 ? Theme.accent-text : Theme.text-2;
+    }
+    public pure function tb(i: int) -> image {
+        return i == 0 ? @image-url("icons/plus.svg")
+            : i == 1 ? @image-url("icons/play-filled.svg")
+            : i == 2 ? @image-url("icons/pause-filled.svg")
+            : i == 3 ? @image-url("icons/circle-pause.svg")
+            : i == 4 ? @image-url("icons/trash-2.svg")
+            : i == 5 ? @image-url("icons/list-checks.svg")
+            : i == 6 ? @image-url("icons/calendar-clock.svg")
+            : i == 7 ? @image-url("icons/layers.svg")
+            : i == 8 ? @image-url("icons/torrent-exchange.svg")
+            : i == 9 ? @image-url("icons/cloud-upload.svg")
+            : i == 10 ? @image-url("icons/activity.svg")
+            : i == 11 ? @image-url("icons/network.svg")
+            : i == 12 ? @image-url("icons/globe.svg")
+            : i == 13 ? @image-url("icons/sliders-horizontal.svg")
+            : i == 14 ? @image-url("icons/play-circle.svg")
+            : i == 15 ? @image-url("icons/folder-open.svg")
+            : @image-url("icons/list-checks.svg");
+    }
+}
+
+// .mb-item: the first letter is the mnemonic and is underlined, as WebView2
+// shows it. Each title owns its menu; `open` comes from the menu bar.
+// A menu name (MenuBar.tsx's Labelled): its access key underlined, or the
+// key after the name in brackets when the name has no such letter.
+export struct MenuTitleText {
+    label: string,      // the menu's name (what UI Automation reads)
+    text: string,       // what is drawn: the name, or "name (F)"
+    pre: string,        // the drawn text before the underlined letter
+    key: string,        // the underlined letter
+}
+
+// .mb-item
+component MenuTitle inherits Rectangle {
+    in property <MenuTitleText> t;
+    in property <bool> open;
+    in property <bool> focused;     // the menu bar has the keyboard here (:focus-visible)
+    callback press();
+    callback hover-enter();
+    border-radius: Theme.r1;
+    background: ta.has-hover || open ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: t.label;
+    accessible-expandable: true;
+    accessible-expanded: open;
+    accessible-action-default => { root.press(); }
+    accessible-action-expand => { if (!open) { root.press(); } }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.press(); }
+        }
+        changed has-hover => { if (self.has-hover) { root.hover-enter(); } }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        tx := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.t.text; vertical-alignment: center; font-size: Theme.fs-menu; color: Theme.text; }
+    }
+    if t.key != "": Rectangle {
+        x: 12px + pre.preferred-width;
+        y: parent.height / 2 + tx.font-size * 0.62;
+        width: ky.preferred-width;
+        height: 1px;
+        background: Theme.text;
+        pre := Text { horizontal-alignment: I18n.align-start; accessible-role: none; visible: false; text: root.t.pre; font-size: Theme.fs-menu; }
+        ky := Text { horizontal-alignment: I18n.align-start; accessible-role: none; visible: false; text: root.t.key; font-size: Theme.fs-menu; }
+    }
+    // :focus-visible
+    if focused && !open: Rectangle {
+        border-radius: Theme.r1;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+}
+
+// .tb-btn: icon over label. `fit` is the toolbar's data-fit: 0 normal,
+// 1 snug (6 px sides), 2 tight (48 px minimum, labels to 84 px), 3 icons.
+component TbButton inherits Rectangle {
+    in property <TbItem> item;
+    in property <int> fit;
+    callback clicked(string);
+    property <length> pad: fit == 0 ? 9px : fit == 3 ? 8px : 6px;
+    min-width: max(fit == 3 ? 38px : fit == 2 ? 48px : 54px, lay.preferred-width);
+    max-width: 160px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r2;
+    background: item.enabled && ta.pressed ? Theme.press : item.enabled && ta.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: item.label;
+    accessible-description: item.tip;
+    accessible-enabled: item.enabled;
+    accessible-action-default => { if (item.enabled) { root.clicked(item.id); } }
+    ta := TouchArea { enabled: item.enabled; clicked => { root.clicked(item.id); } }
+    lay := VCol {
+        alignment: center;
+        spacing: 3px;
+        pad-start: pad;
+        pad-end: pad;
+        HorizontalLayout {
+            alignment: center;
+            height: 20px;
+            Icon { source: Icons.tb(item.icon); size: 18px; y: 1px; tint: item.enabled ? Theme.text : Theme.text-disabled; }
+        }
+        if fit < 3: Text { accessible-role: none;
+            text: item.label;
+            font-size: 12.5px;
+            horizontal-alignment: center;
+            max-width: fit == 2 ? 84px : 1000px;
+            overflow: elide;
+            color: item.enabled ? Theme.text : Theme.text-disabled;
+        }
+    }
+}
+
+// An icon of the list's own bar: its name is for a screen reader and the hint
+component BarIcon inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> help;
+    callback clicked;
+    callback hint(bool);
+    width: 28px;
+    height: 30px;
+    b := Btn {
+        x: 0;
+        y: 1px;
+        width: 28px;
+        height: 28px;
+        has-icon: true;
+        icon: root.icon;
+        icon-size: 15px;
+        pad: 0px;
+        label: root.label;
+        help: root.help;
+        clicked => { root.clicked(); }
+        changed has-hover => { root.hint(self.has-hover); }
+        changed has-focus => { root.hint(self.has-focus); }
+    }
+}
+
+// What one fit level needs: the same widths as TbRow, made of text only
+// (nothing here is exposed to UI Automation).
+component TbMeasure inherits HorizontalLayout {
+    in property <[TbItem]> items;
+    in property <int> fit;
+    spacing: 2px;
+    for it in items: HorizontalLayout {
+        spacing: 2px;
+        if it.sep-before: Rectangle { width: fit == 0 ? 17px : 11px; accessible-role: none; }
+        Rectangle {
+            accessible-role: none;
+            min-width: max(fit == 2 ? 48px : 54px, t.preferred-width + (fit == 0 ? 18px : 12px));
+            t := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: it.label; font-size: 12.5px; max-width: fit == 2 ? 84px : 1000px; }
+        }
+    }
+}
+
+// The toolbar's items at one fit level.
+component TbRow inherits HRow {
+    in property <[TbItem]> items;
+    in property <int> fit;
+    callback clicked(string);
+    spacing: 2px;
+    for it[ri] in items: HRow { layout-order: I18n.rtl ? -(1000 + ri) : 0;
+        spacing: 2px;
+        if it.sep-before: VCol { layout-order: I18n.rtl ? -1000 : 0;
+            alignment: center;
+            pad-start: fit == 0 ? 8px : 5px;
+            pad-end: fit == 0 ? 8px : 5px;
+            Rectangle { width: 1px; height: 32px; background: Theme.border-strong; }
+        }
+        TbButton { layout-order: I18n.rtl ? -2000 : 0; item: it; fit: fit; clicked(id) => { root.clicked(id); } }
+    }
+}
+
+// .nav-item
+component NavItem inherits Rectangle {
+    in property <NavEntry> e;
+    callback clicked(string);
+    height: e.child ? 26px : 29px;
+    border-radius: Theme.r2;
+    background: e.active ? Theme.selected : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: e.show-count ? e.label + " " + e.count : e.label;
+    accessible-expandable: e.group;
+    accessible-expanded: e.open;
+    accessible-action-default => { root.clicked(e.id); }
+    ta := TouchArea { clicked => { root.clicked(e.id); } }
+    // ::before at inset-inline-start, its start corners rounded
+    if e.active: Rectangle {
+        x: I18n.rtl ? parent.width - self.width : 0;
+        width: Theme.rail-w;
+        border-top-left-radius: I18n.rtl ? 0 : Theme.r2;
+        border-bottom-left-radius: I18n.rtl ? 0 : Theme.r2;
+        border-top-right-radius: I18n.rtl ? Theme.r2 : 0;
+        border-bottom-right-radius: I18n.rtl ? Theme.r2 : 0;
+        background: Theme.rail;
+    }
+    HRow {
+        pad-start: 12px;
+        pad-end: 8px;
+        spacing: 11px;
+        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: Icons.nav(e.icon); size: 16px; tint: e.active ? Theme.text : Theme.text-2; } }
+        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0;
+            text: e.label;
+            vertical-alignment: center;
+            font-size: e.child ? 13px : Theme.fs-nav;
+            font-weight: e.active ? Theme.medium : 400;
+            color: Theme.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if e.show-count: Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -3000 : 0; text: I18n.int(e.count); vertical-alignment: center; font-size: 13px; color: Theme.text-2; }
+        if e.group: VerticalLayout { layout-order: I18n.rtl ? -4000 : 0;
+            alignment: center;
+            // .nav-chevron.flip-rtl: chevron-left in RTL
+            Icon { source: e.open ? @image-url("icons/chevron-down.svg") : I18n.rtl ? @image-url("icons/chevron-left.svg") : @image-url("icons/chevron-right.svg"); size: 16px; tint: Theme.text-3; }
+        }
+    }
+}
+
+// a Text in the reference too ("DOWNLOADS"): left in the accessibility tree
+component NavHeading inherits Txt {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: Theme.text-3;
+    letter-spacing: Theme.caseless ? 0 : 1.03px;
+}
+
+// The table's column header cell (.th).
+component Th inherits Rectangle {
+    in property <string> text;
+    in property <bool> end;
+    in property <bool> last;
+    callback clicked();
+    callback menu(length, length);
+    // its edge dragged: the width asked for, and whether it was let go
+    callback size(length, bool);
+    callback fit();
+    // the header dragged: where the pointer is in the window, and whether it was let go
+    callback drag(length, bool);
+    // past a few pixels a press is a drag and no longer a click (sort)
+    property <bool> dragging;
+    // a title wider than its column stays in it (Slint does not elide right-to-left text)
+    clip: true;
+    background: ta.has-hover ? Theme.hover : transparent;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    ta := TouchArea {
+        mouse-cursor: root.dragging && self.pressed ? MouseCursor.grabbing : MouseCursor.default;
+        clicked => { if (!root.dragging) { root.clicked(); } }
+        moved => {
+            if (self.pressed && abs(self.mouse-x - self.pressed-x) > 6px) { root.dragging = true; }
+            if (self.pressed && root.dragging) { root.drag(self.absolute-position.x + self.mouse-x, false); }
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.dragging = false; }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && root.dragging) { root.drag(self.absolute-position.x + self.mouse-x, true); }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        // the cell's own words (it is named by them): a plain Text with none, not a second node
+        Text {
+            accessible-role: none;
+            text: root.text;
+            font-size: 13px;
+            font-weight: Theme.medium;
+            vertical-alignment: center;
+            horizontal-alignment: end ? I18n.align-end : I18n.align-start;
+            color: Theme.text;
+            overflow: elide;
+        }
+    }
+    // border-inline-end
+    if !last: Rectangle { x: I18n.rtl ? 0 : parent.width - 1px; width: 1px; background: Theme.border-subtle; }
+    // the edge: 7 px of the column's own end, over the header's click
+    edge := TouchArea {
+        property <length> from-x;
+        property <length> from-w;
+        property <bool> held;
+        x: I18n.rtl ? 0 : parent.width - self.width;
+        width: 7px;
+        mouse-cursor: MouseCursor.ew-resize;
+        moved => {
+            if (self.held) { root.size(self.from-w + (I18n.rtl ? -1 : 1) * (self.absolute-position.x + self.mouse-x - self.from-x), false); }
+        }
+        double-clicked => { self.held = false; root.fit(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                self.from-x = self.absolute-position.x + self.mouse-x;
+                self.from-w = root.width;
+                self.held = true;
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left && self.held) {
+                self.held = false;
+                if (abs(self.absolute-position.x + self.mouse-x - self.from-x) > 1px || root.width != self.from-w) {
+                    root.size(self.from-w + (I18n.rtl ? -1 : 1) * (self.absolute-position.x + self.mouse-x - self.from-x), true);
+                }
+            }
+            if (e.kind == PointerEventKind.cancel) { self.held = false; }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Rectangle { visible: edge.has-hover || edge.held; x: I18n.rtl ? 0 : parent.width - 2px; width: 2px; background: Theme.accent; }
+}
+
+component TableRow inherits Rectangle {
+    in property <DlRow> r;
+    in property <[TCol]> cols;
+    in property <bool> focused-table;
+    callback pressed(int, bool, bool);
+    callback double-clicked(int);
+    callback context(int, length, length);
+    // a left press held and moved (round 94): how many rows from this one the pointer is now
+    callback dragged(int);
+    // the left button went down on this row and is still held
+    property <bool> left-held;
+    height: Theme.row-h;
+    background: r.selected ? (focused-table ? Theme.selected-focus : Theme.surface-selected) : ta.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: r.a11y;
+    accessible-item-selectable: true;
+    accessible-item-selected: r.selected;
+    accessible-action-default => { root.pressed(r.id, false, false); }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.left-held = true;
+                root.pressed(r.id, e.modifiers.control, e.modifiers.shift);
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { root.left-held = false; }
+            if (e.kind == PointerEventKind.cancel) { root.left-held = false; }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                if (!r.selected) { root.pressed(r.id, false, false); }
+                root.context(r.id, self.mouse-x, self.mouse-y);
+            }
+        }
+        // the touch area keeps the pointer while the button is held, so the row under it is counted from here
+        moved => { if (root.left-held) { root.dragged(floor(self.mouse-y / root.height)); } }
+        double-clicked => { root.double-clicked(r.id); }
+    }
+    if r.selected: Rectangle { x: I18n.rtl ? parent.width - self.width : 0; width: Theme.rail-w; background: Theme.rail; }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border-subtle; }
+    // the columns in drawing order, each at its width (columns.rs `layout_widths`)
+    // a row wider than the table (columns sized by hand) is cut at its end, the name kept in view
+    HorizontalLayout {
+        alignment: I18n.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+        for c[i] in root.cols: Rectangle {
+            width: c.width;
+            clip: true;
+            // name: 16 px in, the file's icon, 12 px, the name
+            if c.kind == 0: HRow {
+                pad-start: 16px;
+                pad-end: 12px;
+                spacing: 12px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: Icons.file(r.kind); size: 18px; tint: r.kind == 5 ? Theme.error.mix(Theme.text-2, 0.8) : Theme.text-2; } }
+                Txt { layout-order: I18n.rtl ? -2000 : 0; text: r.name; vertical-alignment: center; overflow: elide; color: Theme.text; font-size: Theme.fs; horizontal-stretch: 1; }
+            }
+            if c.kind == 1: HRow {
+                pad-start: 12px;
+                pad-end: 12px;
+                spacing: 10px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; SegBar { fills: r.fills; min-width: 50px; max-width: 128px; horizontal-stretch: 1; } }
+                Txt { layout-order: I18n.rtl ? -2000 : 0; text: r.pct; vertical-alignment: center; horizontal-alignment: I18n.align-end; color: Theme.text; min-width: 36px; }
+            }
+            if c.kind == 2: HRow {
+                pad-start: 12px;
+                pad-end: 12px;
+                spacing: 8px;
+                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    Icon {
+                        source: Icons.status(r.status-icon);
+                        size: 16px;
+                        tint: Icons.tone(r.tone);
+                    }
+                }
+                Txt { layout-order: I18n.rtl ? -2000 : 0; text: r.status; vertical-alignment: center; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+            }
+            if c.kind == 3: HRow {
+                pad-start: 12px;
+                pad-end: 12px;
+                spacing: 6px;
+                Txt { layout-order: I18n.rtl ? -1000 : 0; text: r.source; vertical-alignment: center; color: Theme.text; overflow: elide; }
+                if r.health != "" && r.source != "": Txt { layout-order: I18n.rtl ? -2000 : 0; text: "·"; vertical-alignment: center; color: Theme.text-3; }
+                if r.health != "": VerticalLayout { layout-order: I18n.rtl ? -3000 : 0; alignment: center; Icon { source: Icons.health(r.health-icon); size: 14px; tint: Icons.tone(r.health-tone); } }
+                if r.health != "": Txt { layout-order: I18n.rtl ? -4000 : 0; text: r.health; vertical-alignment: center; color: Theme.text-2; overflow: elide; }
+                Rectangle { layout-order: I18n.rtl ? -5000 : 0; horizontal-stretch: 1; }
+            }
+            // .cell: 12 px a side; a number at the end, a path left to right
+            if c.kind >= 4: HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                Txt {
+                    text: r.cells[i];
+                    vertical-alignment: center;
+                    horizontal-alignment: c.kind == 5 ? I18n.align-end : c.ltr ? TextHorizontalAlignment.left : I18n.align-start;
+                    color: Theme.text;
+                    overflow: elide;
+                    width: 100%;
+                }
+            }
+        }
+    }
+}
+
+// <kbd>: monospaced, 6 px a side, a 1 px border and a 2 px bottom one
+component Kbd inherits Rectangle {
+    in property <string> text;
+    width: kt.preferred-width + 14px;
+    height: 18px;
+    border-radius: Theme.r1;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    accessible-role: none;
+    Rectangle { x: 1px; y: parent.height - 2px; width: parent.width - 2px; height: 1px; background: Theme.border-strong; }
+    kt := Text { x: 7px; y: 1px; height: parent.height - 3px; text: root.text; font-family: Theme.mono; font-size: Theme.fs-xs; color: Theme.text-2; vertical-alignment: center; accessible-role: none; }
+}
+
+// li > label.check (TagsDialog.tsx): the 15 px box (ticked: the accent and a check; mixed: the accent and a
+// dash), 4 px, the tag. The li is the line the inline-flex label sits on: 2.6 px taller than the label (measured),
+// 2.3 px in Arabic and Farsi
+component TagCheck inherits Rectangle {
+    in property <TagMark> m;
+    callback toggled();
+    height: Theme.fs * Theme.lh + (I18n.rtl ? 2.3px : 2.6px);
+    accessible-role: none;
+    fs := FocusScope {
+        x: I18n.rtl ? parent.width - self.width : 0;
+        y: 0;
+        width: min(parent.width, row.preferred-width);
+        height: Theme.fs * Theme.lh;
+        accessible-role: checkbox;
+        accessible-label: m.text;
+        accessible-checkable: true;
+        accessible-checked: m.mark == 1;
+        accessible-action-default => { root.toggled(); }
+        key-pressed(e) => {
+            if (e.text == " ") { root.toggled(); return accept; }
+            return reject;
+        }
+        TouchArea { clicked => { root.toggled(); } }
+        row := HRow {
+            spacing: Theme.s1;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                alignment: center;
+                Rectangle {
+                    width: 15px;
+                    height: 15px;
+                    border-radius: 3px;
+                    border-width: m.mark == 0 ? 1px : 0;
+                    border-color: Theme.text-2;
+                    background: m.mark == 0 ? Theme.input : Theme.accent;
+                    if m.mark == 1: Icon { source: @image-url("icons/check.svg"); size: 12px; tint: Theme.on-accent; }
+                    if m.mark == 2: Rectangle { width: 9px; height: 2px; border-radius: 1px; background: Theme.on-accent; }
+                    if fs.has-focus: Rectangle { x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: 5px; border-width: 2px; border-color: Theme.focus; }
+                }
+            }
+            Txt { layout-order: I18n.rtl ? -2000 : 0; text: m.text; vertical-alignment: center; color: Theme.text; overflow: elide; }
+        }
+    }
+}
+
+// .checklist .check-row: 4 px 8 px, the box, 8 px, the button's icon (18 px, --text-2), 8 px, its caption; the
+// row the keyboard is on (or the pointer) on --hover
+component TbCheckRow inherits Rectangle {
+    in property <TbCheck> c;
+    callback toggled();
+    callback focused();
+    height: Theme.fs * Theme.lh + 8px;
+    background: c.focused || ta.has-hover ? Theme.hover : transparent;
+    forward-focus: fs;
+    ta := TouchArea { clicked => { root.toggled(); } }
+    fs := FocusScope {
+        accessible-role: checkbox;
+        accessible-label: c.label;
+        accessible-checkable: true;
+        accessible-checked: c.on;
+        accessible-action-default => { root.toggled(); }
+        key-pressed(e) => {
+            if (e.text == " ") { root.toggled(); return accept; }
+            return reject;
+        }
+        changed has-focus => { if (self.has-focus) { root.focused(); } }
+        HRow {
+            pad-start: Theme.s2;
+            pad-end: Theme.s2;
+            spacing: Theme.s2;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                alignment: center;
+                Rectangle {
+                    width: 15px;
+                    height: 15px;
+                    border-radius: 3px;
+                    border-width: c.on ? 0 : 1px;
+                    border-color: Theme.text-2;
+                    background: c.on ? Theme.accent : Theme.input;
+                    if c.on: Icon { source: @image-url("icons/check.svg"); size: 12px; tint: Theme.on-accent; }
+                    if fs.has-focus: Rectangle { x: -2px; y: -2px; width: parent.width + 4px; height: parent.height + 4px; border-radius: 5px; border-width: 2px; border-color: Theme.focus; }
+                }
+            }
+            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0; alignment: center; Icon { source: Icons.tb(c.icon); size: 18px; tint: Theme.text-2; } }
+            Txt { layout-order: I18n.rtl ? -3000 : 0; text: c.label; vertical-alignment: center; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+        }
+    }
+}
+
+// what .dialog holds, padding and all: title, text, a .kv-table of keys, the buttons
+component InfoBody inherits Rectangle {
+    in property <InfoView> v;
+    callback answer(string);
+    // th { width: 1%; padding-inline-end: s3 }: the widest key and the gap after it
+    property <length> key-w: kw.preferred-width + 14px + Theme.s3;
+    kw := Text { visible: false; width: 0; height: 0; text: v.widest-key; font-family: Theme.mono; font-size: Theme.fs-xs; accessible-role: none; }
+    accessible-role: none;
+    VCol {
+        pad-start: Theme.s4;
+        pad-end: Theme.s4;
+        padding-top: Theme.s4;
+        padding-bottom: Theme.s3;
+        spacing: 0;
+        Txt { text: v.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; min-height: Theme.fs-lg * Theme.lh; vertical-alignment: center; }
+        if v.body != "": VerticalLayout {
+            padding-top: Theme.s2;
+            // its own width said, as below: else two lines get the height of one
+            WTxt { width: root.width - 2 * Theme.s4; text: v.body; color: v.body-error ? Theme.error : Theme.text; vertical-alignment: center; }
+        }
+        for r[i] in v.rows: VerticalLayout {
+            spacing: 0;
+            if i > 0: Rectangle { height: 1px; background: Theme.border; }
+            HRow {
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 0;
+                Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                    width: root.key-w;
+                    // the line a <kbd> makes in a th: measured 18.4 px (lh 1.4) and 20.5 px in ar (lh 1.5)
+                    min-height: I18n.rtl ? 20.5px : 18.4px;
+                    Kbd { x: I18n.rtl ? parent.width - self.width : 0; y: 2px; text: r.key; }
+                }
+                // an explicit width: in a row, a wrapping text is otherwise measured on one line
+                WTxt { layout-order: I18n.rtl ? -2000 : 0; text: r.value; color: Theme.text; width: root.width - 2 * Theme.s4 - root.key-w; vertical-alignment: top; }
+            }
+        }
+        for r[i] in v.facts: HRow {
+            padding-top: i == 0 ? Theme.s2 : 4px;
+            spacing: Theme.s2;
+            Txt { layout-order: I18n.rtl ? -1000 : 0; width: 140px; text: r.key; color: Theme.text-2; }
+            WTxt { layout-order: I18n.rtl ? -2000 : 0; width: root.width - 2 * Theme.s4 - 140px - Theme.s2; text: r.value; color: Theme.text; }
+        }
+        if v.notes != "": VerticalLayout {
+            padding-top: Theme.s3;
+            spacing: 4px;
+            Txt { text: v.notes-title; font-weight: 600; color: Theme.text; }
+            WTxt { width: root.width - 2 * Theme.s4; text: v.notes; color: Theme.text-2; }
+        }
+        if v.link != "": HRow {
+            padding-top: 4px;
+            align: start;
+            Btn { text: v.link; kind: 2; clicked => { root.answer("link"); } }
+        }
+        if v.progress-text != "": VerticalLayout {
+            padding-top: Theme.s2;
+            spacing: 6px;
+            Rectangle {
+                height: 6px; border-radius: 3px; background: Theme.input; border-width: 1px; border-color: Theme.border;
+                accessible-role: progress-indicator;
+                accessible-label: v.body;
+                accessible-value-minimum: 0;
+                accessible-value-maximum: 100;
+                accessible-value: round(clamp(v.progress, 0, 1) * 100);
+                Rectangle { x: I18n.rtl ? parent.width - self.width : 0; width: parent.width * clamp(v.progress, 0, 1); border-radius: 3px; background: Theme.accent; }
+            }
+            Txt { text: v.progress-text; font-size: Theme.fs-xs; color: Theme.text-2; }
+        }
+        HRow {
+            padding-top: Theme.s3;
+            spacing: Theme.s2;
+            align: end;
+            if v.close != "": Btn { layout-order: I18n.rtl ? -1000 : 0; text: v.close; kind: v.close-primary ? 1 : 0; clicked => { root.answer("close"); } }
+            if v.extra != "": Btn { layout-order: I18n.rtl ? -1500 : 0; text: v.extra; clicked => { root.answer("extra"); } }
+            if v.action != "": Btn { layout-order: I18n.rtl ? -2000 : 0; text: v.action; kind: 1; clicked => { root.answer("action"); } }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "VoltGet";
+    icon: @image-url("icon-64.png");
+    preferred-width: 1180px;
+    preferred-height: 690px;
+    min-width: 960px;
+    min-height: 560px;
+    background: Theme.bg;
+    no-frame: true;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    // window state, from the shell
+    in property <bool> is-max;
+    in property <bool> inactive;
+    in property <bool> max-hot;
+    in property <bool> max-down;
+
+    // menus (ui/Menu.tsx, main/MenuBar.tsx): one open menu at a time, a menu
+    // of the bar (0-5) or any other (6), and at most one submenu
+    in property <[MenuTitleText]> menu-titles;
+    in property <[MenuEntry]> menu-entries;
+    in property <[MenuEntry]> sub-entries;
+    in-out property <int> open-menu: -1;
+    in-out property <int> mb-focus: -1;       // the bar's title with the keyboard
+    callback submenu-opening(string);
+    callback menu-closed();
+    // toolbar
+    in property <[TbItem]> toolbar;
+    in property <bool> add-enabled: true;
+    // sidebar
+    in property <[NavEntry]> nav-downloads;
+    in property <[NavEntry]> nav-library;
+    in property <[NavEntry]> nav-organize;
+    // workspace
+    in property <string> work-title;
+    in property <string> work-count;
+    in-out property <string> search;
+    in property <[string]> type-options;
+    in-out property <int> type-current;
+    in property <[DlRow]> rows;
+    // the shown columns, at their widths, in drawing order (columns.rs)
+    in property <[TCol]> cols;
+    // how wide the table is: the columns are fitted to it
+    out property <length> table-w: table.width;
+    changed table-w => { root.table-resized(); }
+    // the hint of the icon under the pointer, below it, after a moment
+    out property <string> tip;
+    out property <bool> tip-on: false;
+    property <length> tip-x;
+    property <length> tip-y;
+    function show-tip(on: bool, text: string, x: length, y: length, w: length, h: length) {
+        tip-on = false;
+        tip-wait.running = false;
+        if (on && root.open-menu < 0) {
+            tip = text;
+            tip-x = x + w / 2;
+            tip-y = y + h + 5px;
+            tip-wait.running = true;
+        }
+    }
+    tip-wait := Timer { interval: 500ms; running: false; triggered => { self.running = false; root.tip-on = true; } }
+    callback table-resized();
+    callback col-size(string, length, bool);
+    callback col-fit(string);
+    callback col-drag(string, length, bool);
+    callback col-nudge(string, int);
+    // where a dragged column would go (from the table's left), -1: none is dragged
+    in property <length> drop-x: -1px;
+    // a text measured in the list's font (13 px; `bold`: the header's 500), for Auto-size and the headers' floors
+    in property <string> measure-text;
+    in property <bool> measure-bold;
+    out property <length> measure-w: mt.preferred-width;
+    in property <bool> empty;
+    in property <string> empty-title;
+    in property <string> empty-hint;
+    in property <Inspect> inspect;
+    in property <StatusBar> status;
+    in property <bool> show-toolbar: true;
+    in property <bool> show-statusbar: true;
+    in property <bool> show-inspector: true;
+    // round 97 (G2): View › Sidebar (the stored sidebarCollapsed)
+    in property <bool> show-sidebar: true;
+    in property <Dialog> dialog;
+    in property <ToastView> toast;
+    callback dialog-answer(string);   // "ok", "cancel", "extra"
+    // a check box under the dialog's text ("Don't ask again for …"): its label, empty for none, and its state
+    in property <string> dialog-check;
+    in-out property <bool> dialog-checked;
+    // the approving button can be pressed (windows.rs dialog_hold_ok holds it a moment after a question appears)
+    in property <bool> dialog-ok-ready: true;
+    // a new dialog shows (windows.rs dialog_with): the keyboard goes to its Cancel, also when one question
+    // followed another in the same turn and the layer stayed up (its init does not run again)
+    in property <int> dialog-focus;
+    // round 98 (M2): the keyboard stays in a layer drawn over the window. Which way Tab was going when it
+    // reached one of the layer's ends (TrapEdge), and one more step of the walk from there (the shell's).
+    property <int> trap-dir;
+    callback focus-step(bool);
+    // the dialog layer went away over another overlay (Refresh, Tags…): that overlay has the keyboard again
+    property <bool> dialog-up: dialog.shown;
+    property <int> overlay-refocus;
+    changed dialog-up => { if (!root.dialog-up && root.modal) { root.overlay-refocus += 1; } }
+    in property <SpeedLimitView> speed;
+    in property <InfoView> info;
+    callback info-answer(string);         // "close" | "action"
+    callback speed-changed(string, int, bool);   // text, unit, typed (not only the unit)
+    callback speed-answer(string, string, int);  // "apply" | "cancel", text, unit
+    in property <TagsView> tags;
+    callback tags-toggle(int);
+    callback tags-answer(string, string);        // "save" | "cancel", what was typed
+    in property <ToolbarView> tbc;
+    callback tbc-toggle(int);
+    callback tbc-focus(int);
+    callback tbc-answer(string);                 // "up" | "down" | "reset" | "save" | "cancel"
+    // Add Download is on the toolbar (Customize Toolbar can take it off)
+    in property <bool> show-add: true;
+    changed show-add => { refit(); }
+    in property <RefreshView> refresh;
+    callback refresh-edited(string);
+    callback refresh-answer(string);             // "check" | "use" | "cancel"
+    // wrapped text in the Tags and Refresh dialogs: "Inter Options", whose lines are the CSS line's (options.slint)
+    property <string> wrap-font: Theme.font == "Inter Variable" ? "Inter Options" : Theme.font;
+    // an in-window dialog is open: the window's own keys wait
+    out property <bool> modal: dialog.shown || speed.shown || info.shown || tags.shown || refresh.shown || tbc.shown;
+    // a dialog closed: the window's own keys (shortcuts, the menu bar) have the keyboard again
+    changed modal => { if (!root.modal) { keys.focus(); } }
+    callback toast-answer(string);    // "action", "dismiss"
+
+    callback minimize();
+    callback toggle-maximize();
+    callback close-request();
+    callback menu-opening(int);
+    callback command(string);
+    callback nav-clicked(string);
+    callback search-edited(string);
+    callback type-chosen(int);
+    callback row-pressed(int, bool, bool);
+    callback row-activated(int);
+    callback row-context(int);
+    callback blank-pressed();
+    // a left-button drag over the list (round 94): the rows from index `from` to index `to` (either may lie past
+    // the list's ends; only the rows inside are selected)
+    callback rows-dragged(int, int);
+    callback sort(string);
+    callback popup-menu(string);      // fill menu-entries: "add", "toolbar", "speed", "columns", "empty"
+    callback key(string, bool, bool, bool) -> bool;
+    callback focus-search();
+    focus-search => { searchbox.focus-input(); }
+
+    // The toolbar's data-fit (useOverflowLevel): chosen when the window or
+    // the items change, never bound, so the row cannot feed back into it.
+    property <int> tb-fit: 0;
+    function refit() {
+        if (!root.show-toolbar) { return; }
+        let room = root.width - 20px - (root.show-add ? madd.preferred-width + 12px + 18px + 8px + 8px + 32px + 2px + 4px : 0px);
+        tb-fit = room >= m0.preferred-width ? 0 : room >= m1.preferred-width ? 1 : room >= m2.preferred-width ? 2 : 3;
+    }
+    changed width => { refit(); close-menus(false); }
+    // unseen: what each fit level needs (text only, nothing for UI Automation)
+    Rectangle {
+        x: 0; y: 0; width: 0; height: 0; clip: true;
+        m0 := TbMeasure { items: root.toolbar; fit: 0; }
+        m1 := TbMeasure { items: root.toolbar; fit: 1; }
+        m2 := TbMeasure { items: root.toolbar; fit: 2; }
+        madd := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: I18n.t("toolbar.add"); font-size: Theme.fs-menu; font-weight: Theme.medium; }
+    }
+    changed toolbar => { refit(); }
+    init => { refit(); }
+
+    // ── the menu layer ──
+    property <bool> menu-kbd;                 // opened by the keyboard
+    property <length> anc-x;                  // what the menu opens from: a rectangle or a point
+    property <length> anc-y;
+    property <length> anc-w;
+    property <length> anc-h;
+    property <bool> anc-below;
+    property <int> sub-at: -1;                // the row whose submenu is open
+    property <int> pending: -1;               // the row whose submenu opens after the rest
+    // the bar's titles: where each one is (.menubar padding 10 px, .mb-item 12 px sides)
+    property <[length]> tw: [mt0.preferred-width + 24px, mt1.preferred-width + 24px, mt2.preferred-width + 24px, mt3.preferred-width + 24px, mt4.preferred-width + 24px, mt5.preferred-width + 24px];
+    pure function title-x(i: int) -> length {
+        let before = (i > 0 ? tw[0] : 0) + (i > 1 ? tw[1] : 0) + (i > 2 ? tw[2] : 0) + (i > 3 ? tw[3] : 0) + (i > 4 ? tw[4] : 0);
+        return I18n.rtl ? root.width - 10px - before - tw[i] : 10px + before;
+    }
+    property <length> bar-w: tw[0] + tw[1] + tw[2] + tw[3] + tw[4] + tw[5];
+    Rectangle {
+        x: 0; y: 0; width: 0; height: 0; clip: true;
+        mt0 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[0].text; font-size: Theme.fs-menu; }
+        mt1 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[1].text; font-size: Theme.fs-menu; }
+        mt2 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[2].text; font-size: Theme.fs-menu; }
+        mt3 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[3].text; font-size: Theme.fs-menu; }
+        mt4 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[4].text; font-size: Theme.fs-menu; }
+        mt5 := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.menu-titles[5].text; font-size: Theme.fs-menu; }
+    }
+    // MenuBar.tsx openAt: a menu of the bar, below its title
+    public function open-bar(i: int, kbd: bool) {
+        let n = Math.mod(i + 6, 6);
+        root.menu-opening(n);
+        anc-x = title-x(n);
+        anc-y = Theme.titlebar-h + 3px;
+        anc-w = tw[n];
+        anc-h = Theme.menubar-h - 6px;
+        anc-below = true;
+        show-menu(n, kbd);
+    }
+    // any other menu: below a rectangle, or at a point (w = 0) — the shell has set
+    // menu-entries; these open with their first item active (Menu's autoFocus)
+    public function open-menu-at(x: length, y: length, w: length, h: length, below: bool, kbd: bool) {
+        anc-x = x;
+        anc-y = y;
+        anc-w = w;
+        anc-h = h;
+        anc-below = below;
+        show-menu(6, kbd);
+    }
+    function header-menu(x: length, y: length) {
+        root.popup-menu("columns");
+        open-menu-at(x, y, 0, 0, false, true);
+    }
+    function show-menu(n: int, kbd: bool) {
+        opening.running = false;
+        closing.running = false;
+        sub-at = -1;
+        menu-kbd = kbd;
+        open-menu = n;
+        mb-focus = -1;
+        mp.take-focus(kbd);
+    }
+    // Close the whole tree. A menu of the bar opened by the keyboard, or
+    // closed with Escape, leaves its title with the keyboard.
+    public function close-menus(escape: bool) {
+        if (open-menu < 0) { return; }
+        let was = open-menu;
+        opening.running = false;
+        closing.running = false;
+        sub-at = -1;
+        open-menu = -1;
+        mb-focus = was < 6 && (menu-kbd || escape) ? was : -1;
+        keys.focus();
+        root.menu-closed();
+    }
+    function open-sub(i: int, kbd: bool) {
+        opening.running = false;
+        closing.running = false;
+        root.submenu-opening(menu-entries[i].id);
+        sub-at = i;
+        sp.take-focus(kbd);
+    }
+    // a press anywhere (from the shell, before the window handles it): one
+    // outside the menus closes them, and the click still does what it does
+    public function pointer-down(x: length, y: length, right: bool) {
+        let bar-l = I18n.rtl ? root.width - 10px - bar-w : 10px;
+        let in-bar = y >= Theme.titlebar-h && y < Theme.titlebar-h + Theme.menubar-h && x >= bar-l && x < bar-l + bar-w;
+        if (open-menu >= 0) {
+            let in-mp = x >= mp.x && x < mp.x + mp.width && y >= mp.y && y < mp.y + mp.height;
+            let in-sp = sub-at >= 0 && x >= sp.x && x < sp.x + sp.width && y >= sp.y && y < sp.y + sp.height;
+            if (in-mp || in-sp) { return; }
+            if (!(open-menu < 6 && in-bar)) { close-menus(false); }
+        }
+        if (!in-bar) { mb-focus = -1; }
+        let tb-top = Theme.titlebar-h + Theme.menubar-h;
+        // round 98 (M3): not over an open dialog (the menu took its keyboard and could open a second layer)
+        if (right && !root.modal && show-toolbar && y >= tb-top && y < tb-top + Theme.toolbar-h) {
+            root.popup-menu("toolbar");
+            open-menu-at(x, y, 0, 0, false, true);
+        }
+    }
+    changed height => { close-menus(false); }
+    opening := Timer {
+        interval: 150ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.pending >= 0 && root.open-menu >= 0) { root.open-sub(root.pending, false); }
+        }
+    }
+    closing := Timer {
+        interval: 300ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.sub-at = -1;
+            mp.focus();
+        }
+    }
+
+    property <bool> alt-alone;
+    mt := Text { visible: false; width: 0; height: 0; text: root.measure-text; font-size: 13px; font-weight: root.measure-bold ? Theme.medium : 400; accessible-role: none; }
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            root.alt-alone = e.text == Key.Alt && !e.repeat;
+            if (root.modal) { return reject; }
+            // the menu bar with the keyboard (MenuBar.tsx)
+            if (root.mb-focus >= 0) {
+                if (e.text == (I18n.rtl ? Key.LeftArrow : Key.RightArrow)) { root.mb-focus = Math.mod(root.mb-focus + 1, 6); return accept; }
+                if (e.text == (I18n.rtl ? Key.RightArrow : Key.LeftArrow)) { root.mb-focus = Math.mod(root.mb-focus + 5, 6); return accept; }
+                if (e.text == Key.DownArrow || e.text == Key.Return || e.text == " ") { root.open-bar(root.mb-focus, true); return accept; }
+                if (e.text == Key.Escape) { root.mb-focus = -1; return accept; }
+            }
+            if (root.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt)) { return accept; }
+            if (e.text == Key.F10 && !e.modifiers.shift) { root.mb-focus = 0; return accept; }
+            return reject;
+        }
+        key-released(e) => {
+            // Alt on its own, pressed and released with nothing else, gives the bar the keyboard
+            if (e.text == Key.Alt && root.alt-alone && !root.modal) {
+                root.alt-alone = false;
+                root.mb-focus = 0;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    VerticalLayout {
+        TitleBar {
+            maximized: root.is-max;
+            inactive: root.inactive;
+            max-hot: root.max-hot;
+            max-down: root.max-down;
+            minimize => { root.minimize(); }
+            toggle-maximize => { root.toggle-maximize(); }
+            close => { root.close-request(); }
+        }
+        // .menubar
+        menubar := Rectangle {
+            height: Theme.menubar-h;
+            background: Theme.topbar;
+            accessible-role: none;
+            HRow {
+                pad-start: 10px;
+                padding-top: 3px;
+                padding-bottom: 3px;
+                align: start;
+                for m[i] in root.menu-titles: MenuTitle { layout-order: I18n.rtl ? -(1000 + i) : 0;
+                    t: m;
+                    open: root.open-menu == i;
+                    focused: root.mb-focus == i;
+                    press => {
+                        if (root.open-menu == i) { root.close-menus(false); } else { root.open-bar(i, false); }
+                    }
+                    hover-enter => {
+                        if (root.open-menu >= 0 && root.open-menu < 6 && root.open-menu != i) { root.open-bar(i, false); }
+                    }
+                }
+            }
+        }
+        // .toolbar
+        if show-toolbar: Rectangle {
+            height: Theme.toolbar-h;
+            background: Theme.chrome;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+            HRow {
+                pad-start: 10px;
+                pad-end: 10px;
+                padding-top: 5px;
+                padding-bottom: 6px;
+                spacing: 2px;
+                // .tb-add: Add Download | ▾
+                if root.show-add: VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        height: 34px;
+                        border-radius: Theme.r2;
+                        border-width: 1px;
+                        border-color: Theme.add-border;
+                        background: Theme.add-bg;
+                        clip: true;
+                        HRow {
+                            Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                                background: addta.has-hover ? Theme.hover : transparent;
+                                accessible-role: button;
+                                accessible-label: I18n.t("toolbar.add");
+                                accessible-description: I18n.t("toolbar.addTip");
+                                accessible-action-default => { root.command("add"); }
+                                addta := TouchArea { clicked => { root.command("add"); } }
+                                HRow {
+                                    pad-start: 12px;
+                                    pad-end: 8px;
+                                    spacing: 8px;
+                                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/plus.svg"); size: 18px; tint: Theme.add-icon; } }
+                                    Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("toolbar.add"); vertical-alignment: center; font-size: Theme.fs-menu; font-weight: Theme.medium; color: Theme.text; }
+                                }
+                            }
+                            Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                                width: 32px;
+                                background: arrta.has-hover ? Theme.hover : transparent;
+                                accessible-role: button;
+                                accessible-label: I18n.t("toolbar.addMore");
+                                accessible-action-default => { root.popup-menu("add"); root.open-menu-at(self.absolute-position.x, self.absolute-position.y, self.width, self.height, true, true); }
+                                arrta := TouchArea {
+                                    clicked => { root.popup-menu("add"); root.open-menu-at(parent.absolute-position.x, parent.absolute-position.y, parent.width, parent.height, true, true); }
+                                }
+                                Icon { x: 6px; source: @image-url("icons/chevron-down.svg"); size: 16px; tint: Theme.text-2; }
+                            }
+                        }
+                    }
+                }
+                if root.show-add: Rectangle { layout-order: I18n.rtl ? -2000 : 0; width: 4px; horizontal-stretch: 0; }
+                tbrow := Rectangle { layout-order: I18n.rtl ? -3000 : 0;
+                    horizontal-stretch: 1;
+                    // its own size hints, so the row inside cannot feed back into `fit`
+                    min-width: 0px;
+                    preferred-width: 0px;
+                    // what each fit level needs, measured on unseen copies
+
+                    HRow {
+                        align: start;
+                        TbRow { layout-order: I18n.rtl ? -1000 : 0; items: root.toolbar; fit: root.tb-fit; clicked(id) => { root.command(id); } }
+                    }
+                }
+            }
+        }
+        // .workspace
+        HRow {
+            vertical-stretch: 1;
+            // .sidebar (round 97: hidden when View › Sidebar is off)
+            if root.show-sidebar: Rectangle { layout-order: I18n.rtl ? -1000 : 0;
+                width: Theme.sidebar-w;
+                background: Theme.panel;
+                // border-inline-end
+                Rectangle { x: I18n.rtl ? 0 : parent.width - 1px; width: 1px; background: Theme.border; }
+                Flickable {
+                    x: I18n.rtl ? 1px : 0;
+                    width: parent.width - 1px;
+                    content-height: navcol.preferred-height;
+                    navcol := VCol {
+                        padding-top: 6px;
+                        pad-start: 10px;
+                        pad-end: 10px;
+                        padding-bottom: 10px;
+                        spacing: 0px;
+                        HRow { pad-start: 12px; padding-top: 6px; padding-bottom: 4px; NavHeading { layout-order: I18n.rtl ? -1000 : 0; text: I18n.tu("nav.downloads"); } }
+                        for e in root.nav-downloads: NavItem { e: e; clicked(id) => { root.nav-clicked(id); } }
+                        Rectangle { height: 10px; }
+                        HRow { pad-start: 12px; padding-top: 6px; padding-bottom: 4px; NavHeading { layout-order: I18n.rtl ? -1000 : 0; text: I18n.tu("nav.library"); } }
+                        for e in root.nav-library: NavItem { e: e; clicked(id) => { root.nav-clicked(id); } }
+                        Rectangle { height: 10px; }
+                        HRow { pad-start: 12px; padding-top: 6px; padding-bottom: 4px; NavHeading { layout-order: I18n.rtl ? -1000 : 0; text: I18n.tu("nav.organize"); } }
+                        for e in root.nav-organize: HRow {
+                            pad-start: e.child ? 14px : 0;
+                            NavItem { layout-order: I18n.rtl ? -1000 : 0; e: e; clicked(id) => { root.nav-clicked(id); } }
+                        }
+                    }
+                }
+            }
+            // .content
+            Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                background: Theme.surface;
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    // .workhead
+                    HRow {
+                        min-height: Theme.workhead-h;
+                        pad-start: 20px;
+                        pad-end: 20px;
+                        padding-top: 10px;
+                        spacing: Theme.s4;
+                        Txt { layout-order: I18n.rtl ? -1000 : 0; text: root.work-title; font-size: Theme.fs-title; font-weight: 600; letter-spacing: -0.2px; color: Theme.text; overflow: elide; horizontal-stretch: 1; accessible-role: text; }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: root.work-count; font-size: 14px; color: Theme.text-2; vertical-alignment: center; }
+                    }
+                    // .filterbar
+                    HRow {
+                        min-height: Theme.filterbar-h;
+                        pad-start: 16px;
+                        pad-end: 16px;
+                        padding-top: 2px;
+                        padding-bottom: 8px;
+                        spacing: Theme.s3;
+                        searchbox := Field { layout-order: I18n.rtl ? -1000 : 0;
+                            width: 292px;
+                            h: 30px;
+                            font-size: 13.5px;
+                            text <=> root.search;
+                            placeholder: I18n.t("filter.search");
+                            placeholder-color: Theme.text-2;
+                            label: I18n.t("filter.search");
+                            edited(t) => { root.search-edited(t); }
+                            HRow {
+                                pad-start: 4px;
+                                pad-end: 9px;
+                                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/search.svg"); size: 16px; tint: Theme.text-2; } }
+                            }
+                        }
+                        Select { layout-order: I18n.rtl ? -2000 : 0;
+                            width: 134px;
+                            h: 30px;
+                            font-size: 13.5px;
+                            options: root.type-options;
+                            current <=> root.type-current;
+                            label: I18n.t("filter.protocol");
+                            chosen(i) => { root.type-chosen(i); }
+                        }
+                        Rectangle { layout-order: I18n.rtl ? -3000 : 0; horizontal-stretch: 1; }
+                        // how the list looks, at the bar's end: icons, named by a hint
+                        HRow { layout-order: I18n.rtl ? -4000 : 0;
+                            spacing: 4px;
+                            view-btn := BarIcon { layout-order: I18n.rtl ? -1000 : 0;
+                                icon: @image-url("icons/rows-3.svg");
+                                label: I18n.t("menu.density");
+                                help: Theme.compact ? I18n.t("menu.densityCompact") : I18n.t("menu.densityComfortable");
+                                hint(on) => { root.show-tip(on, self.label + " · " + self.help, self.absolute-position.x, self.absolute-position.y, self.width, self.height); }
+                                clicked => { root.show-tip(false, "", 0, 0, 0, 0); root.popup-menu("density"); root.open-menu-at(self.absolute-position.x, self.absolute-position.y, self.width, self.height + 3px, true, true); }
+                            }
+                            cols-btn := BarIcon { layout-order: I18n.rtl ? -2000 : 0;
+                                icon: @image-url("icons/columns-3.svg");
+                                label: I18n.t("menu.columns");
+                                help: "";
+                                hint(on) => { root.show-tip(on, self.label, self.absolute-position.x, self.absolute-position.y, self.width, self.height); }
+                                clicked => { root.show-tip(false, "", 0, 0, 0, 0); root.popup-menu("columns"); root.open-menu-at(self.absolute-position.x, self.absolute-position.y, self.width, self.height + 3px, true, true); }
+                            }
+                        }
+                    }
+                    // .table
+                    table := Rectangle {
+                        vertical-stretch: 1;
+                        // round 98 (V1, seen on screen): the columns are laid out to the table's width, and their
+                        // sum was the table's least width, so a window made narrower (or restored from maximized)
+                        // kept the wide table and cut its last columns at the window's edge
+                        min-width: 0;
+                        background: Theme.surface-table;
+                        accessible-role: AccessibleRole.table;
+                        accessible-label: I18n.t("table.label");
+                        Rectangle { y: 0; height: 1px; background: Theme.border; }
+                        VerticalLayout {
+                            padding-top: 1px;
+                            Rectangle {
+                                height: Theme.thead-h;
+                                background: Theme.surface-head;
+                                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+                                HorizontalLayout {
+                                    alignment: I18n.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                                    for c in root.cols: Th {
+                                        width: c.width;
+                                        text: c.title;
+                                        end: c.kind == 5;
+                                        last: c.last;
+                                        clicked => { root.sort(c.id); }
+                                        menu(x, y) => { root.header-menu(x, y); }
+                                        size(w, done) => { root.col-size(c.id, w, done); }
+                                        fit => { root.col-fit(c.id); }
+                                        drag(x, done) => { root.col-drag(c.id, x - table.absolute-position.x, done); }
+                                    }
+                                }
+                                if root.drop-x >= 0: Rectangle { x: clamp(root.drop-x - 1px, 0px, parent.width - 2px); width: 2px; background: Theme.accent; }
+                            }
+                            list := ListView {
+                                vertical-stretch: 1;
+                                for r[ri] in root.rows: TableRow {
+                                    r: r;
+                                    cols: root.cols;
+                                    focused-table: keys.has-focus;
+                                    pressed(id, ctrl, shift) => { keys.focus(); root.row-pressed(id, ctrl, shift); }
+                                    dragged(rows) => { root.rows-dragged(ri, ri + rows); }
+                                    double-clicked(id) => { root.row-activated(id); }
+                                    context(id, x, y) => {
+                                        root.row-context(id);
+                                        root.open-menu-at(self.absolute-position.x + x, self.absolute-position.y + y, 0, 0, false, true);
+                                    }
+                                }
+                            }
+                        }
+                        // below the last row (DownloadTable.tsx: not .row, not .thead)
+                        TouchArea {
+                            y: Theme.thead-h + 2px + max(0px, list.viewport-height + list.viewport-y);
+                            height: max(0px, parent.height - self.y);
+                            property <bool> left-held;
+                            // a press here and a drag up selects the rows the pointer passes (round 94); the rows
+                            // above this area are rows.length - 1 and up, one row's height each
+                            moved => { if (self.left-held && self.mouse-y < 0) { root.rows-dragged(root.rows.length, root.rows.length + floor(self.mouse-y / Theme.row-h)); } }
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.left-held = true; root.blank-pressed(); }
+                                if ((e.kind == PointerEventKind.up && e.button == PointerEventButton.left) || e.kind == PointerEventKind.cancel) { self.left-held = false; }
+                                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                                    root.row-context(-1);
+                                    root.open-menu-at(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, 0, 0, false, true);
+                                }
+                            }
+                        }
+                        // the empty list (EmptyState.tsx)
+                        if root.empty: VerticalLayout {
+                            y: Theme.thead-h + 1px;
+                            height: parent.height - Theme.thead-h - 1px;
+                            alignment: center;
+                            spacing: 8px;
+                            Txt { text: root.empty-title; font-size: 15px; font-weight: 600; horizontal-alignment: center; color: Theme.text; }
+                            Txt { text: root.empty-hint; font-size: Theme.fs; horizontal-alignment: center; color: Theme.text-2; }
+                            HRow {
+                                align: center;
+                                spacing: 8px;
+                                padding-top: 6px;
+                                Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("empty.addUrl"); has-icon: true; icon: @image-url("icons/link-2.svg"); icon-size: 16px; clicked => { root.command("add"); } }
+                                Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("empty.openTorrent"); has-icon: true; icon: @image-url("icons/magnet.svg"); icon-size: 16px; clicked => { root.command("torrent"); } }
+                            }
+                        }
+                    }
+                    // .inspector
+                    if show-inspector: Rectangle {
+                        height: inspect.shown ? max(Theme.details-h, insp.preferred-height) : 28px;
+                        background: Theme.surface-pane;
+                        Rectangle { y: 0; height: 1px; background: Theme.border; }
+                        if !inspect.shown: HRow {
+                            pad-start: 20px;
+                            Txt { layout-order: I18n.rtl ? -1000 : 0; text: inspect.none-text; vertical-alignment: center; font-size: 12.5px; color: Theme.text-2; }
+                        }
+                        insp := HRow {
+                            visible: inspect.shown;
+                            pad-start: 20px;
+                            pad-end: 16px;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            spacing: 14px;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: Icons.file(inspect.kind); size: 32px; tint: Theme.text-2; } }
+                            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                                alignment: center;
+                                spacing: 3px;
+                                horizontal-stretch: 1;
+                                // <bdi class="insp-name">
+                                Bdi { text: inspect.name; font-size: 14.5px; font-weight: 500; color: Theme.text; overflow: elide; }
+                                Txt { text: inspect.line; font-size: 13.5px; color: Theme.text-2; overflow: elide; }
+                                HRow {
+                                    spacing: 8px;
+                                    align: start;
+                                    VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/cloud.svg"); size: 16px; tint: Theme.info; } }
+                                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: inspect.source; font-size: 13.5px; font-weight: 500; color: Theme.text; overflow: elide; }
+                                    if inspect.health != "" && inspect.source != "": Txt { layout-order: I18n.rtl ? -3000 : 0; text: "·"; font-size: 13.5px; color: Theme.text-3; }
+                                    if inspect.health != "": VerticalLayout { layout-order: I18n.rtl ? -4000 : 0; alignment: center; Icon { source: Icons.health(inspect.health-icon); size: 16px; tint: Icons.tone(inspect.health-tone); } }
+                                    if inspect.health != "": Txt { layout-order: I18n.rtl ? -5000 : 0; text: inspect.health; font-size: 13.5px; color: Theme.text-2; }
+                                }
+                            }
+                            Rectangle { layout-order: I18n.rtl ? -3000 : 0;
+                                width: 1px;
+                                background: Theme.border;
+                            }
+                            HRow { layout-order: I18n.rtl ? -4000 : 0;
+                                spacing: 8px;
+                                pad-start: 4px;
+                                align: center;
+                                VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                                    alignment: center;
+                                    if !inspect.can-resume: Btn {
+                                        text: I18n.t("toolbar.pause"); has-icon: true; icon: @image-url("icons/pause-filled.svg"); icon-size: 16px;
+                                        enabled: inspect.can-pause;
+                                        clicked => { root.command("pause"); }
+                                    }
+                                    if inspect.can-resume: Btn {
+                                        text: I18n.t("toolbar.resume"); has-icon: true; icon: @image-url("icons/play-filled.svg"); icon-size: 16px;
+                                        clicked => { root.command("resume"); }
+                                    }
+                                }
+                                VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                                    alignment: center;
+                                    Btn { text: I18n.t("menu.properties"); has-icon: true; icon: @image-url("icons/info.svg"); icon-size: 16px; clicked => { root.command("properties"); } }
+                                }
+                                VerticalLayout { layout-order: I18n.rtl ? -3000 : 0;
+                                    alignment: center;
+                                    Btn { text: I18n.t("menu.openFolder"); has-icon: true; icon: @image-url("icons/folder-open.svg"); icon-size: 16px; clicked => { root.command("openFolder"); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // .statusbar
+        if show-statusbar: Rectangle {
+            height: Theme.statusbar-h;
+            background: Theme.chrome;
+            Rectangle { y: 0; height: 1px; background: Theme.border; }
+            HRow {
+                pad-start: 14px;
+                pad-end: 14px;
+                spacing: 0;
+                HRow { layout-order: I18n.rtl ? -1000 : 0;
+                    pad-start: 6px;
+                    pad-end: 6px;
+                    spacing: 8px;
+                    Txt { layout-order: I18n.rtl ? -1000 : 0; text: status.state; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                    // .sb-state: "2 active · ↓ 8.000 MB/s" while downloads run
+                    if status.speed != "": Txt { layout-order: I18n.rtl ? -1100 : 0; text: "·"; vertical-alignment: center; font-size: 13.5px; color: Theme.text-3; }
+                    if status.speed != "": HRow { layout-order: I18n.rtl ? -1200 : 0;
+                        spacing: 4px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/arrow-down.svg"); size: 16px; tint: Theme.text-2; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: status.speed; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                    }
+                    Txt { layout-order: I18n.rtl ? -2000 : 0; text: "·"; vertical-alignment: center; font-size: 13.5px; color: Theme.text-3; }
+                    Txt { layout-order: I18n.rtl ? -3000 : 0; text: status.version; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                }
+                if status.queued != "": HRow { layout-order: I18n.rtl ? -2000 : 0;
+                    VCol { layout-order: I18n.rtl ? -1000 : 0; alignment: center; pad-start: 12px; pad-end: 12px; Rectangle { width: 1px; height: 20px; background: Theme.border-strong; } }
+                    HRow { layout-order: I18n.rtl ? -2000 : 0;
+                        pad-start: 6px;
+                        pad-end: 6px;
+                        spacing: 8px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/list-ordered.svg"); size: 16px; tint: Theme.text-2; } }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: status.queued; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                    }
+                }
+                // .sb-links: the networks carrying downloads now ("Ethernet + Wi-Fi"), when two or more do
+                if status.links != "": HRow { layout-order: I18n.rtl ? -2500 : 0;
+                    VCol { layout-order: I18n.rtl ? -1000 : 0; alignment: center; pad-start: 12px; pad-end: 12px; Rectangle { width: 1px; height: 20px; background: Theme.border-strong; } }
+                    Rectangle { layout-order: I18n.rtl ? -2000 : 0;
+                        accessible-role: text;
+                        accessible-label: status.links-tip + ": " + status.links;
+                        HRow {
+                            pad-start: 6px;
+                            pad-end: 6px;
+                            spacing: 8px;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/network.svg"); size: 16px; tint: Theme.text-2; } }
+                            Txt { layout-order: I18n.rtl ? -2000 : 0; accessible-role: none; text: status.links; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                        }
+                    }
+                }
+                VCol { layout-order: I18n.rtl ? -3000 : 0; alignment: center; pad-start: 12px; pad-end: 12px; Rectangle { width: 1px; height: 20px; background: Theme.border-strong; } }
+                Rectangle { layout-order: I18n.rtl ? -4000 : 0;
+                    border-radius: Theme.r1;
+                    background: brta.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: status.browser;
+                    accessible-description: status.browser-tip;
+                    accessible-action-default => { root.command("browser"); }
+                    brta := TouchArea { clicked => { root.command("browser"); } }
+                    HRow {
+                        pad-start: 6px;
+                        pad-end: 6px;
+                        spacing: 8px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/globe.svg"); size: 16px; tint: Theme.text-2; } }
+                        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0; text: status.browser; vertical-alignment: center; font-size: 13.5px; color: status.browser-attention ? Theme.warn : Theme.text; overflow: elide; }
+                    }
+                }
+                Rectangle { layout-order: I18n.rtl ? -5000 : 0; horizontal-stretch: 1; }
+                Rectangle { layout-order: I18n.rtl ? -6000 : 0;
+                    border-radius: Theme.r1;
+                    background: vbta.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: status.boost;
+                    accessible-action-default => { root.command("voltBoost"); }
+                    vbta := TouchArea { clicked => { root.command("voltBoost"); } }
+                    HRow {
+                        pad-start: 6px;
+                        pad-end: 6px;
+                        spacing: 8px;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/zap.svg"); size: 16px; tint: Theme.volt-icon; } }
+                        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -2000 : 0; text: status.boost; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                    }
+                }
+                VCol { layout-order: I18n.rtl ? -7000 : 0; alignment: center; pad-start: 12px; pad-end: 12px; Rectangle { width: 1px; height: 20px; background: Theme.border-strong; } }
+                Rectangle { layout-order: I18n.rtl ? -8000 : 0;
+                    border-radius: Theme.r1;
+                    background: lmta.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: status.limit;
+                    accessible-action-default => { root.popup-menu("speed"); root.open-menu-at(self.absolute-position.x, self.absolute-position.y, self.width, self.height, true, true); }
+                    lmta := TouchArea {
+                        clicked => { root.popup-menu("speed"); root.open-menu-at(parent.absolute-position.x, parent.absolute-position.y, parent.width, parent.height, true, true); }
+                    }
+                    HRow {
+                        pad-start: 6px;
+                        pad-end: 6px;
+                        spacing: 8px;
+                        Text { horizontal-alignment: I18n.align-start; accessible-role: none; layout-order: I18n.rtl ? -1000 : 0; text: status.limit; vertical-alignment: center; font-size: 13.5px; color: Theme.text; }
+                        VerticalLayout { layout-order: I18n.rtl ? -2000 : 0; alignment: center; Icon { source: @image-url("icons/chevron-down.svg"); size: 16px; tint: Theme.text-2; } }
+                    }
+                }
+            }
+        }
+    }
+    // .toasts: above the status bar (and the details pane), at the end
+    if toast.shown: Rectangle {
+        // inset-inline-end
+        x: I18n.rtl ? Theme.s3 : root.width - self.width - Theme.s3;
+        y: root.height - Theme.statusbar-h - (root.show-inspector ? Theme.details-h : 0) - Theme.s3 - self.height;
+        width: min(440px, tl.preferred-width);
+        height: tl.preferred-height;
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: Theme.shadow;
+        border-width: 1px;
+        border-color: Theme.border;
+        accessible-role: AccessibleRole.banner;
+        accessible-label: toast.text;
+        tl := HRow {
+            padding: Theme.s2;
+            pad-start: Theme.s3;
+            spacing: Theme.s2;
+            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                alignment: center;
+                Icon {
+                    source: toast.kind == 0 ? @image-url("icons/check-circle-2.svg") : toast.kind == 2 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg");
+                    size: 16px;
+                    tint: toast.kind == 0 ? Theme.ok : toast.kind == 2 ? Theme.warn : Theme.info;
+                }
+            }
+            // round 98 (M8): a long notice wraps (it was one line, cut at 330 px); the reason under it, when
+            // the text does not already say it
+            VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                alignment: center;
+                spacing: 2px;
+                Txt { text: toast.text; font-size: Theme.fs-sm; color: Theme.text; wrap: word-wrap; max-width: 330px; }
+                if toast.detail != "": Txt { text: toast.detail; font-size: Theme.fs-xs; color: Theme.text-2; wrap: word-wrap; overflow: elide; max-width: 330px; max-height: 48px; }
+            }
+            if toast.action != "": Btn { layout-order: I18n.rtl ? -3000 : 0; small: true; text: toast.action; clicked => { root.toast-answer("action"); } }
+            Btn { layout-order: I18n.rtl ? -4000 : 0; small: true; kind: 2; text: toast.dismiss; clicked => { root.toast-answer("dismiss"); } }
+        }
+    }
+    // .backdrop .dialog.speed-dialog: a number and a unit, checked as it is typed
+    if speed.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.speed-answer("cancel", "", 0); } }
+        Rectangle {
+            // .speed-dialog says 380px, but .dialog (460px) comes later in desktop.css at the same specificity and wins:
+            // the reference renders 460 px wide
+            width: min(460px, root.width - 32px);
+            height: sdl.preferred-height;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: speed.title;
+            TouchArea { }
+            FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                spt-s := TrapEdge { reached => { if (root.trap-dir < 0) { spt-e.focus(); } else { root.focus-step(true); } } }
+                // back from a question drawn over this one (dialog-up)
+                property <int> back: root.overlay-refocus;
+                changed back => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { spt-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape) { root.speed-answer("cancel", sf.text, su.current); return accept; }
+                    return reject;
+                }
+                sdl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    // .c-head (margin-bottom s2, which the label's top margin s2 collapses into)
+                    HRow {
+                        spacing: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon { source: @image-url("icons/gauge.svg"); size: 18px; tint: Theme.info; }
+                        }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: speed.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1;
+                            min-height: Theme.fs-lg * Theme.lh; vertical-alignment: center; }
+                    }
+                    // .speed-field: margin s2 0 s1, weight 500
+                    VerticalLayout {
+                        padding-top: Theme.s2;
+                        padding-bottom: Theme.s1;
+                        Txt { text: speed.label; font-weight: Theme.medium; color: Theme.text; height: Theme.fs * Theme.lh; vertical-alignment: center; }
+                    }
+                    // .input-row
+                    HRow {
+                        spacing: Theme.s2;
+                        align: start;
+                        sf := Field {
+                            layout-order: I18n.rtl ? -1000 : 0;
+                            width: 9 * Theme.fs;
+                            ltr: true;
+                            label: speed.label;
+                            invalid: speed.problem;
+                            focus-req: speed.focus;
+                            // the box is made each time the dialog opens: it starts from the limit it holds
+                            init => { self.text = speed.text; self.focus-input(); }
+                            edited(v) => { root.speed-changed(v, su.current, true); }
+                            accepted(v) => { root.speed-answer("apply", v, su.current); }
+                        }
+                        su := Select {
+                            layout-order: I18n.rtl ? -2000 : 0;
+                            // select.input { width: auto }: WebView2 sizes it to its widest choice: 78 px, 76 in ar
+                            width: I18n.rtl ? 76px : 78px;
+                            options: ["KB/s", "MB/s"];
+                            current: speed.unit;
+                            label: speed.unit-label;
+                            chosen(i) => { root.speed-changed(sf.text, i, false); }
+                        }
+                    }
+                    // p.small (margin-top s1): the range, or the problem in --error
+                    VerticalLayout {
+                        padding-top: Theme.s1;
+                        Txt { text: speed.hint; font-size: Theme.fs-sm; color: speed.problem ? Theme.error : Theme.text-2; wrap: word-wrap;
+                            min-height: Theme.fs-sm * Theme.lh; vertical-alignment: center; }
+                    }
+                    // .dialog-buttons (margin-top s3)
+                    HRow {
+                        padding-top: Theme.s3;
+                        spacing: Theme.s2;
+                        align: end;
+                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: speed.cancel; clicked => { root.speed-answer("cancel", sf.text, su.current); } }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; text: speed.apply; kind: 1; enabled: speed.can-apply; clicked => { root.speed-answer("apply", sf.text, su.current); } }
+                    }
+                }
+                spt-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { spt-s.focus(); } } }
+            }
+        }
+    }
+    // .backdrop .dialog that only tells: Keyboard Shortcuts, the update dialog. Taller than the window less
+    // 32 px, the whole dialog scrolls, with Chromium's 12 px bar. Whether it scrolls is decided by a copy laid
+    // out at the full width (Chromium decides overflow before the bar takes its width).
+    if info.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.info-answer("close"); } }
+        property <length> box-w: min(info.wide ? 500px : 460px, root.width - 32px);
+        property <length> avail: root.height - 32px;
+        property <bool> scrolls: im.preferred-height > avail;
+        property <length> irange: max(0px, ib.preferred-height - avail);
+        property <length> iscroll;
+        // opened where the focused button is: the end, once the layout knows how far that is
+        property <bool> placed;
+        changed irange => { if (info.to-end && !placed && irange > 0) { placed = true; iscroll = irange; } }
+        im := InfoBody { visible: false; x: 0; y: 0; width: box-w; v: info; }
+        Rectangle {
+            width: box-w;
+            height: min(ib.preferred-height, avail);
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: info.title;
+            TouchArea {
+                scroll-event(e) => {
+                    if (irange <= 0) { return reject; }
+                    iscroll = clamp(iscroll - e.delta-y * 100 / 60, 0, irange);
+                    return accept;
+                }
+            }
+            FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                ift-s := TrapEdge { reached => { if (root.trap-dir < 0) { ift-e.focus(); } else { root.focus-step(true); } } }
+                // back from a question drawn over this one (dialog-up)
+                property <int> back: root.overlay-refocus;
+                changed back => { self.focus(); }
+                init => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { ift-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape) { root.info-answer("close"); return accept; }
+                    if (e.text == Key.Return) { root.info-answer(info.action != "" ? "action" : "close"); return accept; }
+                    if (e.text == Key.DownArrow) { iscroll = min(irange, iscroll + 40px); return accept; }
+                    if (e.text == Key.UpArrow) { iscroll = max(0px, iscroll - 40px); return accept; }
+                    if (e.text == Key.PageDown) { iscroll = min(irange, iscroll + avail * 0.875); return accept; }
+                    if (e.text == Key.PageUp) { iscroll = max(0px, iscroll - avail * 0.875); return accept; }
+                    if (e.text == Key.End) { iscroll = irange; return accept; }
+                    if (e.text == Key.Home) { iscroll = 0; return accept; }
+                    return reject;
+                }
+                ib := InfoBody {
+                    x: I18n.rtl && scrolls ? 12px : 0;
+                    y: -iscroll;
+                    width: parent.width - (scrolls ? 12px : 0);
+                    height: self.preferred-height;
+                    v: info;
+                    answer(a) => { root.info-answer(a); }
+                }
+                ift-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { ift-s.focus(); } } }
+            }
+            if scrolls: WebScrollBar {
+                x: I18n.rtl ? 0 : parent.width - 12px;
+                height: parent.height;
+                view-h: parent.height;
+                content-h: ib.preferred-height;
+                scroll <=> iscroll;
+            }
+        }
+    }
+    // .backdrop .dialog.tags-dialog (main/TagsDialog.tsx): 420 px; the tags in use, a box for new ones
+    if tags.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.tags-answer("cancel", ""); } }
+        Rectangle {
+            width: min(420px, root.width - 32px);
+            height: tdl.preferred-height;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: tags.title;
+            TouchArea { }
+            FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                tgt-s := TrapEdge { reached => { if (root.trap-dir < 0) { tgt-e.focus(); } else { root.focus-step(true); } } }
+                // back from a question drawn over this one (dialog-up)
+                property <int> back: root.overlay-refocus;
+                changed back => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { tgt-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape) { root.tags-answer("cancel", tf.text); return accept; }
+                    return reject;
+                }
+                tdl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    // h2.dialog-title (margin 0)
+                    Txt { text: tags.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap;
+                        min-height: Theme.fs-lg * Theme.lh; vertical-alignment: center; }
+                    // ul.tag-list: 4 px apart, 8 px below; at most 240 px, then it scrolls with Chromium's 12 px bar
+                    if tags.tags.length > 0: tbox := Rectangle {
+                        property <length> lh: tagl.preferred-height;
+                        property <length> range: max(0px, lh - 240px);
+                        in-out property <length> scroll;
+                        height: min(lh, 240px) + Theme.s2;
+                        accessible-role: AccessibleRole.groupbox;
+                        accessible-label: tags.list-label;
+                        Rectangle {
+                            y: 0;
+                            height: min(tbox.lh, 240px);
+                            clip: true;
+                            TouchArea {
+                                scroll-event(e) => {
+                                    if (tbox.range <= 0) { return reject; }
+                                    tbox.scroll = clamp(tbox.scroll - e.delta-y * 100 / 60, 0, tbox.range);
+                                    return accept;
+                                }
+                            }
+                            tagl := VerticalLayout {
+                                x: I18n.rtl && tbox.range > 0 ? 12px : 0;
+                                y: -tbox.scroll;
+                                width: parent.width - (tbox.range > 0 ? 12px : 0);
+                                height: self.preferred-height;
+                                spacing: Theme.s1;
+                                for m[i] in tags.tags: TagCheck { m: m; toggled => { root.tags-toggle(i); } }
+                            }
+                            if tbox.range > 0: WebScrollBar {
+                                x: I18n.rtl ? 0 : parent.width - 12px;
+                                height: parent.height;
+                                view-h: parent.height;
+                                content-h: tbox.lh;
+                                scroll <=> tbox.scroll;
+                            }
+                        }
+                    }
+                    // p.muted (margin 1em above and below)
+                    if tags.tags.length == 0: VerticalLayout {
+                        padding-top: Theme.fs;
+                        padding-bottom: Theme.fs;
+                        WTxt { font-family: root.wrap-font; text: tags.none-yet; color: Theme.text-2; }
+                    }
+                    // label.field: the label in a 120 px column (minmax(120px, 30%)), 12 px, the box
+                    HRow {
+                        spacing: Theme.s3;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            width: 120px;
+                            padding-top: (Theme.control-h - Theme.fs * Theme.lh) / 2;
+                            alignment: start;
+                            WTxt { font-family: root.wrap-font; text: tags.add-label; color: Theme.text-2; }
+                        }
+                        tf := Field {
+                            layout-order: I18n.rtl ? -2000 : 0;
+                            horizontal-stretch: 1;
+                            label: tags.add-label;
+                            placeholder: tags.placeholder;
+                            // useFocusTrap(box, input): the box has the keyboard when the dialog opens
+                            init => { self.focus-input(); }
+                            accepted(v) => { root.tags-answer("save", v); }
+                        }
+                    }
+                    // .dialog-buttons (margin-top s3)
+                    HRow {
+                        padding-top: Theme.s3;
+                        spacing: Theme.s2;
+                        align: end;
+                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: tags.cancel; clicked => { root.tags-answer("cancel", tf.text); } }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; text: tags.save; kind: 1; clicked => { root.tags-answer("save", tf.text); } }
+                    }
+                }
+                tgt-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { tgt-s.focus(); } } }
+            }
+        }
+    }
+    // .backdrop .dialog: Customize Toolbar (main/Toolbar.tsx): the buttons in a .checklist (at most 320 px, then it
+    // scrolls), Move Up / Move Down / Reset to Default, Cancel / Save
+    if tbc.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.tbc-answer("cancel"); } }
+        Rectangle {
+            width: min(460px, root.width - 32px);
+            height: cdl.preferred-height;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: tbc.title;
+            TouchArea { }
+            FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                tbt-s := TrapEdge { reached => { if (root.trap-dir < 0) { tbt-e.focus(); } else { root.focus-step(true); } } }
+                // back from a question drawn over this one (dialog-up)
+                property <int> back: root.overlay-refocus;
+                changed back => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { tbt-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape) { root.tbc-answer("cancel"); return accept; }
+                    return reject;
+                }
+                cdl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    Txt { text: tbc.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap;
+                        min-height: Theme.fs-lg * Theme.lh; vertical-alignment: center; }
+                    // .checklist: 8 px above and below, a 1 px border
+                    VerticalLayout {
+                        padding-top: Theme.s2;
+                        padding-bottom: Theme.s2;
+                        cbox := Rectangle {
+                            property <length> lh: cl.preferred-height;
+                            property <length> range: max(0px, lh - 318px);
+                            in-out property <length> scroll;
+                            height: min(lh, 318px) + 2px;
+                            border-radius: Theme.r1;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            clip: true;
+                            accessible-role: AccessibleRole.groupbox;
+                            accessible-label: tbc.title;
+                            TouchArea {
+                                scroll-event(e) => {
+                                    if (cbox.range <= 0) { return reject; }
+                                    cbox.scroll = clamp(cbox.scroll - e.delta-y * 100 / 60, 0, cbox.range);
+                                    return accept;
+                                }
+                            }
+                            cl := VerticalLayout {
+                                x: 1px + (I18n.rtl && cbox.range > 0 ? 12px : 0);
+                                y: 1px - cbox.scroll;
+                                width: parent.width - 2px - (cbox.range > 0 ? 12px : 0);
+                                height: self.preferred-height;
+                                spacing: 0;
+                                for c[i] in tbc.rows: TbCheckRow {
+                                    c: c;
+                                    toggled => { root.tbc-toggle(i); }
+                                    focused => {
+                                        root.tbc-focus(i);
+                                        // keep the row with the keyboard in view
+                                        if (self.y + self.height > cbox.scroll + 318px) { cbox.scroll = min(cbox.range, self.y + self.height - 318px); }
+                                        if (self.y < cbox.scroll) { cbox.scroll = self.y; }
+                                    }
+                                    init => { if (i == 0) { self.focus(); } }
+                                }
+                            }
+                            if cbox.range > 0: WebScrollBar {
+                                x: I18n.rtl ? 1px : parent.width - 1px - 12px;
+                                y: 1px;
+                                height: parent.height - 2px;
+                                view-h: self.height;
+                                content-h: cbox.lh;
+                                scroll <=> cbox.scroll;
+                            }
+                        }
+                    }
+                    // .row-actions
+                    HRow {
+                        spacing: Theme.s2;
+                        align: start;
+                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: tbc.up; small: true; enabled: tbc.can-up; clicked => { root.tbc-answer("up"); } }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; text: tbc.down; small: true; enabled: tbc.can-down; clicked => { root.tbc-answer("down"); } }
+                        Btn { layout-order: I18n.rtl ? -3000 : 0; text: tbc.reset; small: true; kind: 2; clicked => { root.tbc-answer("reset"); } }
+                    }
+                    // .dialog-buttons
+                    HRow {
+                        padding-top: Theme.s3;
+                        spacing: Theme.s2;
+                        align: end;
+                        Btn { layout-order: I18n.rtl ? -1000 : 0; text: tbc.cancel; clicked => { root.tbc-answer("cancel"); } }
+                        Btn { layout-order: I18n.rtl ? -2000 : 0; text: tbc.save; kind: 1; clicked => { root.tbc-answer("save"); } }
+                    }
+                }
+                tbt-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { tbt-s.focus(); } } }
+            }
+        }
+    }
+    // .backdrop .dialog.refresh-dialog (main/RefreshAddressDialog.tsx): 520 px; the form a column 8 px apart
+    if refresh.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { clicked => { root.refresh-answer("cancel"); } }
+        Rectangle {
+            width: min(520px, root.width - 32px);
+            height: rdl.preferred-height;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: refresh.title;
+            TouchArea { }
+            // a box turned off (checking, a verdict) does not keep the keyboard: the dialog has it, as Chromium
+            // moves focus off a disabled input
+            property <bool> editable: refresh.editable;
+            changed editable => { if (!editable) { rfs.focus(); } }
+            rfs := FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                rft-s := TrapEdge { reached => { if (root.trap-dir < 0) { rft-e.focus(); } else { root.focus-step(true); } } }
+                // back from a question drawn over this one (dialog-up)
+                property <int> back: root.overlay-refocus;
+                changed back => { self.focus(); }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { rft-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape) { root.refresh-answer("cancel"); return accept; }
+                    return reject;
+                }
+                rdl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: 0;
+                    // .c-head (margin-bottom s2)
+                    HRow {
+                        spacing: Theme.s2;
+                        padding-bottom: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon { source: @image-url("icons/link-2.svg"); size: 18px; tint: Theme.info; }
+                        }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: refresh.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1;
+                            min-height: Theme.fs-lg * Theme.lh; vertical-alignment: center; }
+                    }
+                    // p.refresh-file, p.opt-help (margin 0)
+                    WTxt { font-family: root.wrap-font; text: refresh.file; font-size: Theme.fs-sm; color: Theme.text-2; }
+                    WTxt { font-family: root.wrap-font; text: refresh.help; font-size: Theme.fs-sm; color: Theme.text-2; css-lh: Theme.help-lh; }
+                    // form: a column, 8 px apart
+                    VerticalLayout {
+                        spacing: Theme.s2;
+                        // label.field-label: on the box's text line
+                        VerticalLayout {
+                            padding-top: (Theme.control-h - Theme.fs * Theme.lh) / 2;
+                            WTxt { font-family: root.wrap-font; text: refresh.label; color: Theme.text-2; }
+                        }
+                        rf := Field {
+                            ltr: true;
+                            label: refresh.label;
+                            placeholder: "https://";
+                            enabled: refresh.editable;
+                            read-only: !refresh.editable;
+                            focus-req: refresh.focus;
+                            // the box is made each time the dialog opens: it starts from the remembered link
+                            init => { self.text = refresh.url; self.focus-input(); }
+                            // a link the browser sent shows in the box
+                            sync: refresh.url;
+                            edited(v) => { root.refresh-edited(v); }
+                            accepted(v) => { root.refresh-answer("check"); }
+                        }
+                        // p.small.muted.refresh-old: one line, cut with an ellipsis
+                        Txt { text: refresh.old; font-size: Theme.fs-sm; color: Theme.text-2; overflow: elide; height: Theme.fs-sm * Theme.lh; vertical-alignment: center; }
+                        // button.refresh-browser, then p.refresh-status while it waits
+                        if refresh.browser != "": HRow {
+                            align: start;
+                            Btn { layout-order: I18n.rtl ? -1000 : 0; small: true; text: refresh.browser; has-icon: true; icon: @image-url("icons/globe.svg"); icon-size: 16px; enabled: !refresh.busy; clicked => { root.refresh-answer("browser"); } }
+                        }
+                        if refresh.waiting != "": WTxt { font-family: root.wrap-font; text: refresh.waiting; color: Theme.text; }
+                        if refresh.captured != "": WTxt { font-family: root.wrap-font; text: refresh.captured; font-size: Theme.fs-sm; color: Theme.text-2; }
+                        // p.field-error (1em above and below)
+                        if refresh.problem != "": VerticalLayout {
+                            padding-top: Theme.fs;
+                            padding-bottom: Theme.fs;
+                            WTxt { font-family: root.wrap-font; text: refresh.problem; color: Theme.error; }
+                        }
+                        // p.refresh-status: the spinner, 4 px, the words
+                        if refresh.checking != "": HRow {
+                            spacing: Theme.s1;
+                            VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; alignment: center; Icon { source: @image-url("icons/loader-2.svg"); size: 16px; tint: Theme.text; } }
+                            WTxt { font-family: root.wrap-font; layout-order: I18n.rtl ? -2000 : 0; text: refresh.checking; color: Theme.text; horizontal-stretch: 1; }
+                        }
+                        // p.refresh-verdict: 8 px inside a 1 px border in the verdict's colour
+                        if refresh.verdict != "": Rectangle {
+                            height: vt.css-h + 2 * Theme.s2 + 2px;
+                            border-radius: Theme.r1;
+                            border-width: 1px;
+                            border-color: refresh.verdict-kind == 0 ? Theme.ok : refresh.verdict-kind == 1 ? Theme.warn : Theme.error;
+                            vt := WTxt { font-family: root.wrap-font; x: Theme.s2 + 1px; y: Theme.s2 + 1px; width: parent.width - 2 * Theme.s2 - 2px; text: refresh.verdict; color: Theme.text; }
+                        }
+                        // p.small.muted (1em of 12 px above and below), left to right
+                        if refresh.reason != "": VerticalLayout {
+                            padding-top: Theme.fs-sm;
+                            padding-bottom: Theme.fs-sm;
+                            WTxt { font-family: root.wrap-font; text: refresh.reason; font-size: Theme.fs-sm; color: Theme.text-2; horizontal-alignment: left; }
+                        }
+                        // .dialog-buttons (margin-top s3, on the form's gap)
+                        HRow {
+                            padding-top: Theme.s3;
+                            spacing: Theme.s2;
+                            align: end;
+                            Btn { layout-order: I18n.rtl ? -1000 : 0; text: refresh.cancel; enabled: !refresh.busy; clicked => { root.refresh-answer("cancel"); } }
+                            if refresh.primary > 0: Btn { layout-order: I18n.rtl ? -2000 : 0;
+                                text: refresh.primary-text;
+                                kind: refresh.primary == 3 ? 3 : 1;
+                                enabled: refresh.can-primary;
+                                clicked => { root.refresh-answer(refresh.primary == 1 ? "check" : "use"); }
+                            }
+                        }
+                    }
+                }
+                rft-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { rft-s.focus(); } } }
+            }
+        }
+    }
+    WindowEdge { inactive: root.inactive; maximized: root.is-max; }
+    // in-window dialogs (.backdrop .dialog): confirmations, the completion countdown, a browser's questions.
+    // After the other overlays, so drawn over them (BrowserPrompts comes after them in MainWindow.tsx): a
+    // question that comes while Refresh, Tags or the speed limit is open shows at once (bridge.rs pump)
+    if dialog.shown: Rectangle {
+        background: Theme.backdrop;
+        TouchArea { }
+        Rectangle {
+            width: min(460px, root.width - 32px);
+            height: dl.preferred-height;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            drop-shadow-blur: 64px;
+            drop-shadow-offset-y: 24px;
+            drop-shadow-color: Theme.shadow;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: AccessibleRole.groupbox;
+            accessible-label: dialog.title;
+            // the keyboard (BrowserPrompts.tsx, batch 3 review): Escape is the cancel, which
+            // never approves; Cancel has the keyboard first, for each new dialog; nothing maps Enter
+            // to the approve button
+            FocusScope {
+                // round 98 (M2): the keyboard stays in this layer (TrapEdge, ui/focusTrap.ts)
+                dgt-s := TrapEdge { reached => { if (root.trap-dir < 0) { dgt-e.focus(); } else { root.focus-step(true); } } }
+                init => { if (dialog.cancel == "") { self.focus(); } }
+                property <int> req: root.dialog-focus;
+                changed req => { if (dialog.cancel == "") { self.focus(); } }
+                key-pressed(e) => {
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { root.trap-dir = -1; if (self.has-focus) { dgt-e.focus(); return accept; } return reject; }
+                    if (e.text == Key.Tab) { root.trap-dir = 1; return reject; }
+                    if (e.text == Key.Escape && dialog.cancel != "") { root.dialog-answer("cancel"); return accept; }
+                    return reject;
+                }
+                dl := VerticalLayout {
+                    padding: Theme.s4;
+                    padding-bottom: Theme.s3;
+                    spacing: Theme.s2;
+                    HRow {
+                        spacing: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0;
+                            alignment: center;
+                            Icon {
+                                source: dialog.kind == 0 ? @image-url("icons/info.svg") : @image-url("icons/alert-triangle.svg");
+                                size: 18px;
+                                tint: dialog.kind == 0 ? Theme.info : dialog.kind == 1 ? Theme.warn : Theme.error;
+                            }
+                        }
+                        Txt { layout-order: I18n.rtl ? -2000 : 0; text: dialog.title; font-size: Theme.fs-lg; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-stretch: 1; }
+                    }
+                    if dialog.body != "": Txt { text: dialog.body; color: Theme.text-2; wrap: word-wrap; }
+                    if dialog.detail != "": Rectangle {
+                        border-radius: Theme.r1; background: Theme.input; border-width: 1px; border-color: Theme.border;
+                        height: dd.preferred-height + 2 * Theme.s2;
+                        dd := Txt { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: dialog.detail; font-family: Theme.mono; font-size: Theme.fs-sm; wrap: word-wrap; color: Theme.text; }
+                    }
+                    if root.dialog-check != "": Checkbox { text: root.dialog-check; checked <=> root.dialog-checked; }
+                    HRow {
+                        padding-top: Theme.s3 - Theme.s2;
+                        spacing: Theme.s2;
+                        align: end;
+                        if dialog.extra != "": Btn { layout-order: I18n.rtl ? -1000 : 0; text: dialog.extra; enabled: root.dialog-ok-ready; clicked => { root.dialog-answer("extra"); } }
+                        if dialog.cancel != "": Btn { layout-order: I18n.rtl ? -2000 : 0; text: dialog.cancel; init => { self.focus(); } focus-req: root.dialog-focus; clicked => { root.dialog-answer("cancel"); } }
+                        Btn { layout-order: I18n.rtl ? -3000 : 0; text: dialog.ok; kind: dialog.ok-kind; enabled: root.dialog-ok-ready; clicked => { root.dialog-answer("ok"); } }
+                    }
+                }
+                dgt-e := TrapEdge { reached => { if (root.trap-dir < 0) { root.focus-step(false); } else { dgt-s.focus(); } } }
+            }
+        }
+    }
+    if root.tip-on: Rectangle {
+        x: max(4px, min(root.tip-x - self.width / 2, root.width - self.width - 4px));
+        y: root.tip-y;
+        width: hint-text.preferred-width + 16px;
+        height: hint-text.preferred-height + 8px;
+        border-radius: Theme.r1;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        background: Theme.raised;
+        hint-text := Text { accessible-role: none; text: root.tip; font-size: 12.5px; color: Theme.text; x: 8px; y: 4px; }
+    }
+    // ── .menu: the open menu and its submenu (Menu.tsx's placement: below
+    // its title or rectangle, or at the point; kept 4 px inside the window;
+    // a submenu beside its row, on the other side when there is no room) ──
+    property <length> m-left: anc-w == 0 ? (I18n.rtl ? anc-x - mp.width : anc-x) : anc-below ? (I18n.rtl ? anc-x + anc-w - mp.width : anc-x) : anc-x;
+    property <length> m-top: anc-below ? anc-y + anc-h : anc-y;
+    mp := MenuPanel {
+        visible: root.open-menu >= 0;
+        x: max(4px, min(root.m-left, root.width - self.width - 4px));
+        y: root.m-top + self.height > root.height - 4px ? max(4px, root.anc-below ? root.anc-y - self.height : root.height - self.height - 4px) : root.m-top;
+        entries: root.menu-entries;
+        max-h: root.height - 16px;
+        open-sub: root.sub-at;
+        activated(i) => {
+            let id = root.menu-entries[i].id;
+            if (root.menu-entries[i].stays) { root.command(id); root.popup-menu("columns"); return; }
+            root.close-menus(false);
+            root.command(id);
+        }
+        nudge(i, by) => { root.col-nudge(root.menu-entries[i].id, by); root.popup-menu("columns"); }
+        sub-request(i, kbd) => { root.open-sub(i, kbd); }
+        hovered(i) => {
+            opening.running = false;
+            if (root.menu-entries[i].submenu) {
+                closing.running = false;
+                if (root.sub-at != i) {
+                    root.pending = i;
+                    opening.running = true;
+                }
+            } else if (root.sub-at >= 0) {
+                closing.running = true;
+            }
+        }
+        close(esc) => { root.close-menus(esc); }
+        sideways(d) => { if (root.open-menu < 6) { root.open-bar(root.open-menu + d, true); } }
+    }
+    property <length> r-top: mp.y + mp.row-top(sub-at);
+    property <length> r-left: mp.x + 3px + (I18n.rtl && mp.scrolls ? 12px : 0);
+    property <length> r-right: mp.x + mp.width - 3px - (!I18n.rtl && mp.scrolls ? 12px : 0);
+    property <length> s-left0: I18n.rtl ? r-left - sp.width + 2px : r-right - 2px;
+    property <length> s-left: !I18n.rtl && s-left0 + sp.width > root.width ? r-left - sp.width + 2px : I18n.rtl && s-left0 < 0 ? r-right - 2px : s-left0;
+    sp := MenuPanel {
+        visible: root.open-menu >= 0 && root.sub-at >= 0;
+        is-sub: true;
+        x: max(4px, min(root.s-left, root.width - self.width - 4px));
+        y: root.r-top - 4px + self.height > root.height - 4px ? max(4px, root.height - self.height - 4px) : root.r-top - 4px;
+        entries: root.sub-entries;
+        max-h: root.height - 16px;
+        activated(i) => {
+            let id = root.sub-entries[i].id;
+            if (root.sub-entries[i].stays) { root.command(id); root.submenu-opening("columns"); return; }
+            root.close-menus(false);
+            root.command(id);
+        }
+        nudge(i, by) => { root.col-nudge(root.sub-entries[i].id, by); root.submenu-opening("columns"); }
+        pointer-in => {
+            opening.running = false;
+            closing.running = false;
+            mp.active = root.sub-at;
+        }
+        hovered(i) => {
+            opening.running = false;
+            closing.running = false;
+            mp.active = root.sub-at;
+        }
+        close(esc) => {
+            root.sub-at = -1;
+            mp.focus();
+        }
+    }
+
+}

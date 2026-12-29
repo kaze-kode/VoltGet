@@ -1,0 +1,94 @@
+[package]
+name = "voltget-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "VoltGet download engine core: multi-link HTTP segmented downloading with real per-NIC socket binding."
+
+[features]
+# Test-only: lets a test add trust anchors so a local HTTPS origin can be used.
+# Adds trust, never removes verification. Nothing in the product enables it.
+test-trust-roots = []
+# Test-only: lets a test make a host name fail to resolve for a while (a DNS
+# outage) without touching the machine's resolver. Nothing in the product
+# enables it.
+test-dns-faults = []
+# Test-only: seams in the session's timing a test can widen (81). Nothing in
+# the product enables it.
+test-session-hooks = []
+# Experiment knobs for A/B measurements (RC2 issue 11): VOLTGET_EXP_SPARSE,
+# VOLTGET_EXP_CKPT_MS and VOLTGET_EXP_CKPT_BYTES are read when a download is
+# prepared (`src/exp.rs`). Without it they are not read and the product's
+# defaults hold. Nothing in the product enables it.
+exp-knobs = []
+
+[dependencies]
+# Per-block checksums of the part file (ENG-062).
+crc32fast = "1.5"
+tokio = { workspace = true }
+hyper = { workspace = true }
+hyper-util = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+bytes = { workspace = true }
+rustls = { workspace = true }
+quinn = { workspace = true }
+h3 = { workspace = true }
+h3-quinn = { workspace = true }
+tokio-rustls = { workspace = true }
+rustls-native-certs = { workspace = true }
+rustls-pki-types = { workspace = true }
+# Windows certificate chain checks: AIA and revocation (ENG-051, `net::certs`).
+rustls-platform-verifier = "0.7"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+sha2 = { workspace = true }
+md-5 = "0.10"
+base64 = "0.22"
+rand = { workspace = true }
+hex = { workspace = true }
+httpdate = { workspace = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_Dns",
+    "Win32_NetworkManagement_Rras",
+    "Win32_System_LibraryLoader",
+    "Win32_Networking_WinHttp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Threading",
+    "Win32_Security_Authentication_Identity",
+    "Win32_Security_Credentials",
+    "Win32_System_Rpc",
+] }
+# Windows' own connection cost (metered Wi-Fi, hotspots), read through WinRT.
+windows = { version = "0.61", default-features = false, features = [
+    "Networking_Connectivity",
+    "Foundation_Collections",
+] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+voltget-testserver = { path = "../voltget-testserver" }
+proptest = "1"
+# The log a download writes is checked for URLs and addresses (tests/link_refusal.rs).
+tracing-subscriber = { workspace = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Storage_FileSystem"] }

@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// About VoltGet: the icon, name, version, who made it, the dedication, Tell a
+// Friend, Check for Updates and its answer, legal notices. The dedication
+// stands in English and in Arabic whatever the language chosen (the owner's
+// words, never translated; the same on Windows, Linux and Android), and so does
+// the developer's tagline. Slint's
+// attribution (AboutSlint) sits with the third-party notices (help.slint,
+// Help › Legal; owner's choice, round 94). VoltGet (AGPL-3.0-only) takes Slint under the GPL.
+
+import { Theme } from "theme.slint";
+import { I18n } from "i18n.slint";
+import { Icon, Btn, TitleBar, WindowEdge, HRow, Txt } from "widgets.slint";
+import { ButtonBar } from "add.slint";
+
+component LinkButton inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.text-3;
+    in property <length> font-size: 12px;
+    callback clicked;
+    width: t.preferred-width;
+    height: t.preferred-height + 2px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    ta := TouchArea { clicked => { root.clicked(); } }
+    t := Text { horizontal-alignment: I18n.align-start; accessible-role: none; text: root.text; color: ta.has-hover ? Theme.text : root.tint; font-size: root.font-size; }
+    Rectangle { y: t.height; height: 1px; width: t.width; background: t.color; }
+}
+
+export component AboutWindow inherits Window {
+    title: I18n.t1("window.titleFormat", "name", I18n.t("window.about"));
+    icon: @image-url("icon-64.png");
+    width: 420px;
+    height: want-h;
+    no-frame: true;
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.fs;
+
+    in property <bool> inactive;
+    out property <length> want-h: lay.preferred-height;
+    in property <string> version;
+    in property <string> made-by;       // "Developed by KazeKode"
+    in property <string> build;         // which build this is, under Legal notices
+    // Segoe UI on Windows (Inter has no Arabic); empty: the system's own
+    in property <string> arabic-font;
+    in property <int> update-tone;      // 0 none, 1 info/unavailable, 2 ok, 3 new, 4 warn, 5 checking
+    in property <string> update-title;
+    in property <string> update-body;
+    in property <bool> can-check;
+    // Whether this build offers application updates (off on Linux, where the
+    // package manager updates VoltGet): without it no button and no card.
+    in property <bool> show-updates: true;
+    in property <string> invite-note;
+    in-out property <bool> legal;
+    callback minimize();
+    callback close-request();
+    callback tell-friend();
+    callback check-updates();
+    callback view-notices();
+
+    lay := VerticalLayout {
+        TitleBar { title: root.title; maximizable: false; inactive: root.inactive; fill: Theme.bg; minimize => { root.minimize(); } close => { root.close-request(); } }
+        VerticalLayout {
+            padding: Theme.page-pad;
+            padding-top: 18px;
+            spacing: Theme.s1;
+            alignment: center;
+            HorizontalLayout { alignment: center; Image { source: @image-url("voltget-app-icon.svg"); width: 64px; height: 64px; accessible-role: none; } }
+            Txt { text: "VoltGet"; font-size: 22px; font-weight: 700; letter-spacing: -0.22px; horizontal-alignment: center; color: Theme.text; }
+            Txt { text: root.version; horizontal-alignment: center; color: Theme.text-2; }
+            Txt { text: root.made-by; horizontal-alignment: center; color: Theme.text-2; }
+            Text { text: "Engineered to Flow."; font-size: 12.5px; horizontal-alignment: center; color: Theme.text-2; }
+            VerticalLayout {
+                padding-top: Theme.s2;
+                padding-bottom: Theme.s2;
+                padding-left: Theme.s3;
+                padding-right: Theme.s3;
+                spacing: Theme.s2;
+                HorizontalLayout { alignment: center; Rectangle { width: 48px; height: 1px; background: Theme.border-strong; } }
+                Text { text: "In Loving Memory"; font-size: 14px; font-weight: 600; horizontal-alignment: center; color: Theme.text; }
+                Text { text: "Dedicated to the loving memory of my father, as an ongoing charity (Sadaqah Jariyah) in his honor. May every benefit this application brings be a source of everlasting reward for him."; font-size: 12.5px; horizontal-alignment: center; wrap: word-wrap; color: Theme.text-2; }
+                // its own direction: the first letter is Arabic, so the paragraph runs right to left
+                Text { text: "صدقة جارية على روح والدي، رحمه الله وغفر له، وجعل كل نفع بهذا العمل في ميزان حسناته."; font-family: root.arabic-font; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; color: Theme.text; }
+                HorizontalLayout { alignment: center; Rectangle { width: 48px; height: 1px; background: Theme.border-strong; } }
+            }
+            HRow {
+                align: center;
+                spacing: Theme.s2;
+                padding-top: Theme.s1 + 4px;
+                Btn { layout-order: I18n.rtl ? -1000 : 0; text: I18n.t("about.tellFriend"); has-icon: true; icon: @image-url("icons/mail.svg"); icon-tint: Theme.accent-text; icon-size: 16px; font-weight: 600; pad: 16px; clicked => { root.tell-friend(); } }
+                if root.show-updates: Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("about.checkUpdates"); has-icon: true; icon: @image-url("icons/refresh-cw.svg"); icon-size: 16px; enabled: root.can-check; clicked => { root.check-updates(); } }
+            }
+            if root.show-updates && root.update-tone > 0: HorizontalLayout {
+                alignment: center;
+                padding-top: Theme.s1;
+                Rectangle {
+                    max-width: 340px;
+                    border-radius: Theme.r2; border-width: 1px; border-color: Theme.border; background: Theme.input;
+                    HRow {
+                        padding: Theme.s2; pad-start: Theme.s3; pad-end: Theme.s3;
+                        spacing: Theme.s2;
+                        VerticalLayout { layout-order: I18n.rtl ? -1000 : 0; padding-top: 1px; Icon { source: root.update-tone == 2 ? @image-url("icons/check-circle-2.svg") : root.update-tone == 4 ? @image-url("icons/alert-triangle.svg") : @image-url("icons/info.svg"); size: 16px; tint: root.update-tone == 2 ? Theme.ok : root.update-tone == 3 || root.update-tone == 5 ? Theme.accent-text : root.update-tone == 4 ? Theme.warn : Theme.text; } }
+                        VerticalLayout { layout-order: I18n.rtl ? -2000 : 0;
+                            Txt { text: root.update-title; font-size: 13px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                            if root.update-body != "": Txt { text: root.update-body; font-size: 12px; color: Theme.text-2; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+            if root.invite-note != "": Txt { text: root.invite-note; font-size: 12px; color: Theme.text-2; horizontal-alignment: center; wrap: word-wrap; }
+            VerticalLayout {
+                padding-top: Theme.s2;
+                spacing: 4px;
+                HorizontalLayout { alignment: center; LinkButton { text: I18n.t("about.legal"); clicked => { root.legal = !root.legal; } } }
+                if root.legal: VerticalLayout {
+                    spacing: 4px;
+                    Txt { text: I18n.t("about.copyright"); font-size: 11.5px; color: Theme.text-3; horizontal-alignment: center; }
+                    if root.build != "": Text { text: root.build; font-size: 11.5px; color: Theme.text-3; horizontal-alignment: center; }
+                    Txt { text: I18n.t("about.legalText"); font-size: 11.5px; color: Theme.text-3; horizontal-alignment: center; wrap: word-wrap; }
+                    HorizontalLayout { alignment: center; LinkButton { text: I18n.t("about.viewNotices"); font-size: 11.5px; clicked => { root.view-notices(); } } }
+                }
+            }
+        }
+        ButtonBar {
+            Rectangle { layout-order: I18n.rtl ? -1000 : 0; horizontal-stretch: 1; }
+            Btn { layout-order: I18n.rtl ? -2000 : 0; text: I18n.t("common.close"); kind: 1; clicked => { root.close-request(); } }
+        }
+    }
+    WindowEdge { inactive: root.inactive; }
+}

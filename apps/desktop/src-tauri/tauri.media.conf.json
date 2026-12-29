@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../media-stage/media": "media/"
+    }
+  }
+}

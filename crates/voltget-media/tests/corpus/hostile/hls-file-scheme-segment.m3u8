@@ -1,0 +1,6 @@
+#EXTM3U
+# Hostile: a segment URI that points at a local file.
+#EXT-X-TARGETDURATION:6
+#EXTINF:6.0,
+file:///C:/Windows/win.ini
+#EXT-X-ENDLIST

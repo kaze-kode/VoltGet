@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/engine_strings.py from the desktop translations. Do not edit. -->
+<resources>
+    <string name="proxy_torrents_direct">トレントはこのプロキシを使いません。トレントを通せるのは SOCKS5 プロキシだけなので、トレントの通信は直接行われます。</string>
+    <string name="proxy_torrents_through">トレントもこのプロキシを使います（ピア接続と HTTP(S) トラッカー）。DHT、ローカル検出、UDP トラッカーはオフになり、VoltGet は外部からのピア接続を受け付けません。</string>
+    <string name="error_network">ネットワーク エラーによりダウンロードが中断されました。</string>
+    <string name="error_rejected">サーバーが要求を拒否しました。</string>
+    <string name="error_auth_required">サーバーでサインインが必要か、サインインの有効期限が切れています。</string>
+    <string name="error_resource_changed">ダウンロード中にサーバー上のファイルが変更されました。</string>
+    <string name="error_storage">ファイルを保存できませんでした — 空き容量とフォルダーのアクセス許可を確認してください。</string>
+    <string name="error_integrity">ファイルの整合性チェックに失敗しました。</string>
+    <string name="error_no_interface">使用できるネットワーク接続がありません。</string>
+    <string name="error_invalid_request">リンクが無効です。</string>
+    <string name="error_unsupported">この種類のダウンロードはサポートされていません。</string>
+    <string name="error_internal">予期しないエラーが発生しました。</string>
+    <string name="media_live">ライブ</string>
+    <string name="error_http_forbidden">サーバーがこのファイルへのアクセスを拒否しました。</string>
+    <string name="error_http_not_found">サーバーにこのファイルがありません。リンクが古い可能性があります。</string>
+    <string name="error_http_gone">ファイルはサーバーから削除されています。</string>
+    <string name="error_http_server_error">サーバーで問題が発生しました。VoltGet が再試行します。</string>
+    <string name="error_http_throttled">サーバーが VoltGet の許容を超える待機を求めました。後でもう一度お試しください。</string>
+    <string name="error_dns_failed">サーバー名が見つかりませんでした。アドレスと接続を確認してください。</string>
+    <string name="error_tls_failed">サーバーとの安全な接続を確立できませんでした。</string>
+    <string name="error_proxy_auth_rejected">プロキシがユーザー名またはパスワードを受け付けませんでした。</string>
+    <string name="error_proxy_failed">プロキシに接続できないか、接続が拒否されました。</string>
+    <string name="error_insecure_redirect">サーバーがこのダウンロードを HTTPS から暗号化されていない HTTP に切り替えようとしたため、VoltGet が停止しました。</string>
+    <string name="error_torrent_invalid">このマグネットリンクまたはトレントファイルは無効です。</string>
+    <string name="error_torrent_unsafe_path">トレントが自身のフォルダー外のファイルを指定しているため、VoltGet が停止しました。</string>
+    <string name="error_torrent_no_peers">このトレントの詳細を返すピアがありませんでした。</string>
+    <string name="error_torrent_engine_failed">トレント エンジンはこのトレントを続行できませんでした。</string>
+    <string name="error_torrent_already_added">このトレントはすでに一覧にあります。</string>
+    <string name="error_media_drm_protected">このストリームは保護されています（DRM）。再生できるのはライセンスを受けたプレーヤーだけです。VoltGet はこの保護を回避しません。</string>
+    <string name="error_media_manifest_invalid">ストリームのプレイリストまたはマニフェストを使用できません。</string>
+    <string name="error_media_not_a_stream">このアドレスは HLS プレイリストでも DASH マニフェストでもありません。</string>
+    <string name="error_media_choice_gone">選択した画質は提供されなくなりました。代わりのものはダウンロードしていません。もう一度選択してください。</string>
+    <string name="error_source_sign_in_required">このダウンロードにはサインインが必要です。ブラウザーでサイトにサインインし、そこからダウンロードを開始してください。</string>
+    <string name="error_source_needs_browser">リンク先は、ブラウザーでしか先に進めないページでした（独自のスクリプト、人間であることの確認、フォーム、または新しいリンクが必要です）。ブラウザーでそのページからダウンロードを開始すると、VoltGet が引き継ぎます。</string>
+    <string name="wait_queue_full">キューの空きを待っています</string>
+    <string name="wait_queue_stopped">キューの開始を待っています</string>
+    <string name="wait_offline">ネットワーク接続を待っています</string>
+    <string name="wait_global_limit">待機中: VoltGet は同時に実行できる最大数のダウンロードをすでに実行しています</string>
+    <string name="wait_quota">データ上限に達しました</string>
+    <string name="wait_excluded_route">待機中: システムはこのトレントを除外したネットワーク アダプター経由で送信します</string>
+    <string name="wait_user">判断が必要です</string>
+    <string name="wait_retrying">再試行待ち</string>
+    <string name="wait_credentials">ログイン待ち</string>
+    <string name="wait_scheduled">待機中</string>
+</resources>

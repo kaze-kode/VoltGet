@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Corpus: reading 4 of live-timeline-1, at 12:02:36. The broadcast ended
+     and the MPD turned static (t=134..152 s, 20 s): the capture takes 150 s
+     and 152 s and finishes. -->
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" profiles="urn:mpeg:dash:profile:isoff-live:2011" availabilityStartTime="2026-10-03T12:00:00Z" publishTime="2026-10-03T12:02:36Z" mediaPresentationDuration="PT20S" minBufferTime="PT2S">
+  <Period id="live" start="PT0S">
+    <AdaptationSet contentType="video" mimeType="video/mp4">
+      <SegmentTemplate timescale="1000" initialization="v/$RepresentationID$/init.mp4" media="v/$RepresentationID$/$Time$.m4s">
+        <SegmentTimeline><S t="134000" d="2000" r="9"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="v720" bandwidth="2000000" width="1280" height="720" codecs="avc1.4d401f"/>
+      <Representation id="v360" bandwidth="600000" width="640" height="360" codecs="avc1.4d401e"/>
+    </AdaptationSet>
+    <AdaptationSet contentType="audio" mimeType="audio/mp4" lang="en">
+      <SegmentTemplate timescale="1000" initialization="a/init.mp4" media="a/$Time$.m4s">
+        <SegmentTimeline><S t="134000" d="2000" r="9"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="a" bandwidth="128000" codecs="mp4a.40.2"/>
+    </AdaptationSet>
+    <AdaptationSet contentType="text" mimeType="application/mp4" lang="en" codecs="wvtt">
+      <SegmentTemplate timescale="1000" initialization="t/init.mp4" media="t/$Time$.m4s">
+        <SegmentTimeline><S t="134000" d="2000" r="9"/></SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="t-en" bandwidth="2000"/>
+    </AdaptationSet>
+  </Period>
+</MPD>

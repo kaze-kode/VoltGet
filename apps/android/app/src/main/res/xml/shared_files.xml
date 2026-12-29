@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The folders VoltGet saves to. A file leaves through here only when the person opens or shares it. -->
+<paths>
+    <external-path name="download" path="Download/" />
+    <external-path name="documents" path="Documents/" />
+    <files-path name="own" path="downloads/" />
+</paths>

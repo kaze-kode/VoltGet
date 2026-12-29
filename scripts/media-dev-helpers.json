@@ -1,0 +1,13 @@
+{
+  "comment": "Media helpers approved for development and tests only, not installed with VoltGet: the tests that prove real helper behaviour need them in the cache scripts/fetch-helpers.mjs builds. Every file is pinned here and in crates/voltget-helpers/src/resolve.rs APPROVED (tests/bundle_manifest.rs keeps the two equal).",
+  "tools": [
+    {
+      "id": "deno",
+      "name": "Deno",
+      "version": "2.9.7",
+      "dev_folder": "deno/2.9.7",
+      "source": "https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-pc-windows-msvc.zip",
+      "files": [{ "name": "deno.exe", "sha256": "e020f3e232bd16e33768dee528e5983349c962952051ced0a5d58ad42f5d9b33" }]
+    }
+  ]
+}

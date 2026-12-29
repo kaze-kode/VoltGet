@@ -1,0 +1,19 @@
+[
+  { "tag": "en", "lcid": 1033, "nsis": "English", "name": "English", "dir": "ltr" },
+  { "tag": "ar", "lcid": 1025, "nsis": "Arabic", "name": "العربية", "dir": "rtl" },
+  { "tag": "fr", "lcid": 1036, "nsis": "French", "name": "Français", "dir": "ltr" },
+  { "tag": "de", "lcid": 1031, "nsis": "German", "name": "Deutsch", "dir": "ltr" },
+  { "tag": "es", "lcid": 1034, "nsis": "Spanish", "name": "Español", "dir": "ltr" },
+  { "tag": "pt-BR", "lcid": 1046, "nsis": "PortugueseBR", "name": "Português (Brasil)", "dir": "ltr" },
+  { "tag": "it", "lcid": 1040, "nsis": "Italian", "name": "Italiano", "dir": "ltr" },
+  { "tag": "tr", "lcid": 1055, "nsis": "Turkish", "name": "Türkçe", "dir": "ltr" },
+  { "tag": "ru", "lcid": 1049, "nsis": "Russian", "name": "Русский", "dir": "ltr" },
+  { "tag": "uk", "lcid": 1058, "nsis": "Ukrainian", "name": "Українська", "dir": "ltr" },
+  { "tag": "nl", "lcid": 1043, "nsis": "Dutch", "name": "Nederlands", "dir": "ltr" },
+  { "tag": "vi", "lcid": 1066, "nsis": "Vietnamese", "name": "Tiếng Việt", "dir": "ltr" },
+  { "tag": "ja", "lcid": 1041, "nsis": "Japanese", "name": "日本語", "dir": "ltr" },
+  { "tag": "ko", "lcid": 1042, "nsis": "Korean", "name": "한국어", "dir": "ltr" },
+  { "tag": "zh-CN", "lcid": 2052, "nsis": "SimpChinese", "name": "简体中文", "dir": "ltr" },
+  { "tag": "zh-TW", "lcid": 1028, "nsis": "TradChinese", "name": "繁體中文", "dir": "ltr" },
+  { "tag": "fa", "lcid": 1065, "nsis": "Farsi", "name": "فارسی", "dir": "rtl" }
+]

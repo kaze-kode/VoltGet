@@ -1,0 +1,273 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* VoltGet desktop design tokens.
+ *
+ * One place for colour, type, spacing, radius and density. Components use
+ * these variables only — no hard-coded yellows or greys elsewhere.
+ *
+ * Measured from the approved Dark and Light references. Dark is Obsidian:
+ * one ladder from the owner's base #070d10 (the Progress window's ground,
+ * now every window's), each layer a small cool step above the last; Volt yellow is an accent (the Add URL button, a
+ * selected item's rail, committed ranges, the total speed line), never a
+ * surface. Light is an off-white neutral with graphite text and visible
+ * slate lines — designed for itself, not an inversion of Dark. Both carry
+ * the same hierarchy and the same semantics.
+ *
+ * Semantic groups:
+ *   surfaces   --bg --topbar --chrome --panel --surface --surface-pane --surface-elevated --surface-selected --input
+ *
+ * Depth is a few steps of graphite (or, in Light, of cool off-white), one
+ * per layer, never shadows: the title and menu bars on the base itself
+ * (one top surface), the chrome (toolbar, status bar) a step up; the sidebar between; the table's header a step above its
+ * body; the details pane a step above the table; a selected row clearly
+ * lifted, with the Volt rail. Dark stays dark overall.
+ *   borders    --border --border-strong --border-subtle
+ *   text       --text --text-2 --text-3 --text-disabled
+ *   accent     --accent (Volt yellow) and its states, --rail
+ *   status     --ok (success) --warn --error --info
+ *   ranges     --range-committed --range-partial --range-active --range-remaining
+ *   graphs     --graph-total --graph-network --graph-grid
+ */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #070d10;
+  /* The title bar and the menu bar: one top surface, the Obsidian base
+     itself (owner decision), the same token for both so they can never
+     differ. */
+  --topbar: #070d10;
+  /* The toolbar and the status bar: the window's chrome (Obsidian's first
+     elevated surface). */
+  --chrome: #0c1519;
+  /* The sidebar: between the chrome and the table. */
+  --panel: #0a1216;
+  --surface: #0b1418;
+  /* The table's rows: the deepest layer; its header a step above. */
+  --surface-table: #070d10;
+  --surface-head: #0e181d;
+  /* The details pane, over the table. */
+  --surface-pane: #0c161a;
+  /* Menus, dialogs, popups: Obsidian's higher surface. */
+  --surface-elevated: #121e23;
+  --surface-selected: #16232a;
+  --raised: #121e23;
+  --input: #050a0d;
+  --hover: rgba(214, 232, 245, 0.05);
+  --press: rgba(214, 232, 245, 0.09);
+  --row-alt: transparent;
+  --selected: #19272f;
+  --selected-focus: #17252c;
+  --border: rgba(186, 214, 232, 0.09);
+  --border-subtle: rgba(186, 214, 232, 0.06);
+  --border-strong: rgba(186, 214, 232, 0.16);
+  --text: #f2f5f7;
+  --text-2: #a7b1b9;
+  /* ≥ 4.5:1 on every dark surface, menus (raised) and selected rows included (GUI-034). */
+  --text-3: #838e97;
+  --text-disabled: #4f5a63;
+
+  --accent: #ffdc0a;
+  --accent-hover: #ffe54d;
+  --accent-press: #e8c600;
+  --on-accent: #0c1519;
+  --accent-text: #ffdc0a;
+  --rail: #fbe012;
+  --focus: #ffdc0a;
+
+  --ok: #2fcf4f;
+  --warn: #e8c23a;
+  --error: #ec4d55;
+  --info: #6aa8ff;
+
+  --range-committed: #f2d805;
+  --range-partial: rgba(242, 216, 5, 0.42);
+  --range-active: #fff7a8;
+  --range-remaining: #29333f;
+  --range-remaining-strong: #313c49;
+
+  --graph-total: #ffdc0a;
+  --graph-network: #c7d2dc;
+  --graph-network-2: #8995a1;
+  --graph-grid: rgba(186, 214, 232, 0.08);
+  --glow: rgba(255, 220, 10, 0.55);
+  /* The main window's edge (Addendum 02A): slate, Volt yellow #FFE500 at two
+     corners, quieter than the Progress window's; quieter still when inactive. */
+  --main-edge: #232d33;
+  --main-edge-glow: rgb(255 229 0 / 0.5);
+  --main-edge-glow-idle: rgb(255 229 0 / 0.18);
+
+  --bar-track: #29333f;
+  --bar-active: #f2d805;
+  --bar-ok: #2fcf4f;
+  --bar-warn: #b9a15a;
+  --bar-error: #ec4d55;
+  --bar-neutral: #7a8691;
+
+  --shadow-menu: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(186, 214, 232, 0.08);
+  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(186, 214, 232, 0.09);
+  --backdrop: rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f5f8fe;
+  /* The title and menu bars on the Light base, as Dark's are on its own. */
+  --topbar: #f5f8fe;
+  /* Off-white chrome a touch cooler than the table, never pure white. */
+  --chrome: #eef2f7;
+  --panel: #ebf1f6;
+  --surface: #f6f9fc;
+  --surface-table: #fafcfe;
+  --surface-head: #f0f4f8;
+  --surface-pane: #f2f5f9;
+  --surface-elevated: #ffffff;
+  --surface-selected: #e8f0f7;
+  --raised: #ffffff;
+  --input: #ffffff;
+  --hover: rgba(22, 40, 64, 0.05);
+  --press: rgba(22, 40, 64, 0.09);
+  --row-alt: transparent;
+  --selected: #dde7f1;
+  --selected-focus: #e2ebf4;
+  --border: rgba(30, 52, 82, 0.12);
+  --border-subtle: rgba(30, 52, 82, 0.08);
+  --border-strong: rgba(30, 52, 82, 0.2);
+  --text: #121826;
+  --text-2: #4b5566;
+  /* ≥ 4.5:1 on white, panel and chrome for the 11 px text that uses it (GUI-034). */
+  --text-3: #5d6878;
+  --text-disabled: #a9b1bc;
+
+  --accent: #ffdc0a;
+  --accent-hover: #ffe53d;
+  --accent-press: #f0cf00;
+  --on-accent: #121826;
+  /* Yellow text on off-white fails contrast; accent-coloured text uses this. */
+  --accent-text: #856a00;
+  --rail: #f5d713;
+  /* The same gold, deep enough for 3:1 against the light chrome (GUI-034). */
+  --focus: #947200;
+
+  --ok: #16a34a;
+  --warn: #b7860b;
+  --error: #d42b24;
+  --info: #1f63c7;
+
+  --range-committed: #fde30f;
+  --range-partial: rgba(240, 206, 0, 0.45);
+  --range-active: #fff176;
+  --range-remaining: #c9d5e1;
+  --range-remaining-strong: #bccad8;
+
+  --graph-total: #f2cf00;
+  --graph-network: #3d4757;
+  --graph-network-2: #8c97a6;
+  --graph-grid: rgba(30, 52, 82, 0.1);
+  --glow: rgba(255, 214, 0, 0.45);
+  --main-edge: #c3ced9;
+  --main-edge-glow: rgb(230 196 0 / 0.55);
+  --main-edge-glow-idle: rgb(230 196 0 / 0.2);
+
+  --bar-track: #c9d5e1;
+  --bar-active: #f0cf00;
+  --bar-ok: #1ea35a;
+  --bar-warn: #b7952c;
+  --bar-error: #d24545;
+  --bar-neutral: #9aa3ae;
+
+  --shadow-menu: 0 10px 28px rgba(22, 40, 64, 0.16), 0 0 0 1px rgba(30, 52, 82, 0.1);
+  --shadow-dialog: 0 24px 64px rgba(22, 40, 64, 0.22), 0 0 0 1px rgba(30, 52, 82, 0.1);
+  --backdrop: rgba(22, 40, 64, 0.28);
+}
+
+:root {
+  /* Inter for Latin, Greek and Cyrillic; Windows' own UI fonts for every
+     other script. Nothing beyond Inter is bundled. */
+  --font: 'Inter Variable', Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --fs: 13px;
+  --fs-sm: 12px;
+  --fs-xs: 11px;
+  --fs-lg: 15px;
+  /* The main window's larger type: menus, the sidebar, the workspace title. */
+  --fs-menu: 13.5px;
+  --fs-nav: 13.5px;
+  --fs-title: 20px;
+  --lh: 1.4;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+
+  --r1: 4px;
+  --r2: 6px;
+  --r3: 8px;
+
+  /* A compact desktop hierarchy: VoltGet's own title bar, menu, toolbar;
+     and a thin status bar. Density is spacing first, type second: these
+     heights were each taken in by a few pixels (rows 40 → 37, controls
+     30 → 28, menus 28 → 26), the working type kept at 13 px. */
+  --titlebar-h: 34px;
+  --menubar-h: 28px;
+  --toolbar-h: 52px;
+  --statusbar-h: 28px;
+  --filterbar-h: 40px;
+  --workhead-h: 38px;
+  --sidebar-w: 206px;
+  --sidebar-collapsed-w: 52px;
+  --row-h: 37px;
+  --thead-h: 30px;
+  --control-h: 28px;
+  --menu-item-h: 26px;
+  --details-h: 68px;
+  --rail-w: 3px;
+
+  /* Vertical rhythm in forms and pages (Options, Properties, dialogs). */
+  --page-pad: 14px;
+  --page-gap: 12px;
+  --stack-gap: 6px;
+  --help-lh: 1.42;
+
+  --dur: 120ms;
+}
+
+:root[data-density='compact'] {
+  --row-h: 32px;
+  --details-h: 62px;
+}
+
+/* Scripts Inter does not cover, and CJK with the right regional glyphs. */
+:lang(ar), :lang(fa) {
+  --font: 'Segoe UI Variable Text', 'Segoe UI', Tahoma, sans-serif;
+  --lh: 1.5;
+}
+:lang(hi) {
+  --font: 'Inter Variable', 'Nirmala UI', 'Segoe UI', sans-serif;
+  --lh: 1.55;
+}
+:lang(th) {
+  --font: 'Inter Variable', 'Leelawadee UI', 'Segoe UI', sans-serif;
+  --lh: 1.55;
+}
+:lang(ja) {
+  --font: 'Inter Variable', 'Yu Gothic UI', 'Meiryo UI', 'Segoe UI', sans-serif;
+}
+:lang(ko) {
+  --font: 'Inter Variable', 'Malgun Gothic', 'Segoe UI', sans-serif;
+}
+:lang(zh-CN) {
+  --font: 'Inter Variable', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+}
+:lang(zh-TW) {
+  --font: 'Inter Variable', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Segoe UI', sans-serif;
+}
+/* Complex scripts need room above and below the baseline: compact rows grow
+   a little rather than clip. */
+:root[data-density='compact']:lang(hi),
+:root[data-density='compact']:lang(th),
+:root[data-density='compact']:lang(ar),
+:root[data-density='compact']:lang(fa) {
+  --row-h: 34px;
+}
