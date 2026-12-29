@@ -1,6 +1,26 @@
-<p align="center"><img src="assets/brand/voltget-logo-horizontal.svg" alt="VoltGet" width="360"></p>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/voltget-logo-dark.svg">
+    <img src=".github/assets/voltget-logo-light.svg" alt="VoltGet" width="320">
+  </picture>
+</h1>
 
-<p align="center"><b>VoltGet V1.0.0 Final by KazeKode</b><br>Engineered to Flow.</p>
+<p align="center">
+  <b>VoltGet V1.0.0 Final by KazeKode</b><br>
+  A free, open-source download manager for files, videos and torrents.<br>
+  <i>Engineered to Flow.</i>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Kaze-Kode/VoltGet/releases/latest"><b>Download</b></a> ·
+  <a href="docs/RELEASE-NOTES-1.0.0.md">Release notes</a> ·
+  <a href="BUILDING.md">Build</a> ·
+  <a href="#support-voltget">Support</a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/kazekode"><img src=".github/assets/support-voltget.svg" alt="Support VoltGet on Ko-fi" height="44"></a>
+</p>
 
 A download manager for Windows, Linux and Android. It splits a file over several connections, can use more than one
 internet line for one file, takes downloads over from your browser, and carries on where it stopped.
@@ -54,6 +74,11 @@ See [BUILDING.md](BUILDING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) exp
 - A bug or an idea: [open an issue](https://github.com/Kaze-Kode/VoltGet/issues). Leave out private links and passwords.
 - A security problem: **not** in an issue. See [SECURITY.md](SECURITY.md).
 - A change: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support VoltGet
+
+VoltGet is free software. If it is useful to you, a voluntary contribution on [Ko-fi](https://ko-fi.com/kazekode) helps to
+sustain its development and maintenance.
 
 ## Licence
 
